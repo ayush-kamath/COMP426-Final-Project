@@ -268,6 +268,30 @@ test("friend lists are directional and duplicate additions/removals are safe", a
   assert.equal((await bob.profiles.getFriends()).friends.length, 1);
 });
 
+test("friend actions reject a page left open under another account", async () => {
+  await alice.profiles.addFriend({ viewerId: aliceId, friendId: bobId });
+  await assert.rejects(
+    bob.profiles.getFriends({ viewerId: aliceId }),
+    trpcError("FORBIDDEN"),
+  );
+  await assert.rejects(
+    bob.profiles.addFriend({ viewerId: aliceId, friendId: aliceId }),
+    trpcError("FORBIDDEN"),
+  );
+  await assert.rejects(
+    bob.profiles.removeFriend({ viewerId: aliceId, friendId: bobId }),
+    trpcError("FORBIDDEN"),
+  );
+  assert.equal(
+    (await bob.profiles.getFriends({ viewerId: bobId })).friends.length,
+    0,
+  );
+  assert.equal(
+    (await alice.profiles.getFriends({ viewerId: aliceId })).friends[0].id,
+    bobId,
+  );
+});
+
 test("the public leaderboard sorts scores and gives tied players the same rank", async () => {
   const thirdId = randomUUID();
   await client.query("insert into auth.users (id) values ($1)", [thirdId]);

@@ -92,6 +92,9 @@ function BattleResult({
         <Button asChild variant="outline">
           <Link href="/">Back to home</Link>
         </Button>
+        <Button asChild variant="outline">
+          <Link href="/leaderboard">Leaderboard</Link>
+        </Button>
       </div>
     </section>
   );

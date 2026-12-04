@@ -15,12 +15,17 @@ export default async function LoginPage() {
         </p>
       </header>
       <AuthForm mode="login" />
-      <p className="text-sm">
-        New player?{" "}
-        <Link href="/signup" className="underline">
-          Create an account
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 text-sm">
+        <p>
+          New player?{" "}
+          <Link href="/signup" className="underline">
+            Create an account
+          </Link>
+        </p>
+        <Link href="/leaderboard" className="underline">
+          Leaderboard
         </Link>
-      </p>
+      </div>
     </main>
   );
 }

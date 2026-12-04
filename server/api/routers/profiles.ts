@@ -23,6 +23,18 @@ const publicProfileColumns = {
   totalPoints: users.totalScore,
 };
 
+const FriendViewerSchema = z.object({ viewerId: z.uuid().optional() });
+const FriendMutationSchema = FriendInputSchema.extend(FriendViewerSchema.shape);
+
+function assertFriendViewer(subjectId: string, viewerId?: string): void {
+  // The viewer ID scopes the cache. Authorization still comes from the session.
+  if (viewerId === undefined || viewerId === subjectId) return;
+  throw new TRPCError({
+    code: "FORBIDDEN",
+    message: "Your account changed. Reload the page and try again.",
+  });
+}
+
 export const profilesRouter = createTRPCRouter({
   getProfile: databaseProcedure
     .input(z.object({ userId: z.uuid() }))
@@ -79,10 +91,12 @@ export const profilesRouter = createTRPCRouter({
     }),
 
   addFriend: protectedDatabaseProcedure
-    .input(FriendInputSchema)
+    .input(FriendMutationSchema)
     .output(SuccessSchema)
     .mutation(async ({ ctx, input }) => {
-      if (input.friendId === ctx.subject.id) {
+      const userId = ctx.subject.id;
+      assertFriendViewer(userId, input.viewerId);
+      if (input.friendId === userId) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "You cannot add yourself as a friend.",
@@ -91,7 +105,7 @@ export const profilesRouter = createTRPCRouter({
       const profiles = await ctx.db
         .select({ id: users.id })
         .from(users)
-        .where(inArray(users.id, [ctx.subject.id, input.friendId]));
+        .where(inArray(users.id, [userId, input.friendId]));
       if (profiles.length !== 2) {
         throw new TRPCError({
           code: "NOT_FOUND",
@@ -100,12 +114,13 @@ export const profilesRouter = createTRPCRouter({
       }
       await ctx.db
         .insert(friends)
-        .values({ userId: ctx.subject.id, friendId: input.friendId })
+        .values({ userId, friendId: input.friendId })
         .onConflictDoNothing();
       return { success: true };
     }),
 
   getFriends: protectedDatabaseProcedure
+    .input(FriendViewerSchema.optional())
     .output(
       z.object({
         friends: z.array(
@@ -113,8 +128,9 @@ export const profilesRouter = createTRPCRouter({
         ),
       }),
     )
-    .query(async ({ ctx }) => ({
-      friends: await ctx.db
+    .query(async ({ ctx, input }) => {
+      assertFriendViewer(ctx.subject.id, input?.viewerId);
+      const friendProfiles = await ctx.db
         .select({
           id: users.id,
           username: users.username,
@@ -123,13 +139,15 @@ export const profilesRouter = createTRPCRouter({
         .from(friends)
         .innerJoin(users, eq(friends.friendId, users.id))
         .where(eq(friends.userId, ctx.subject.id))
-        .orderBy(desc(users.totalScore), asc(users.username), asc(users.id)),
-    })),
+        .orderBy(desc(users.totalScore), asc(users.username), asc(users.id));
+      return { friends: friendProfiles };
+    }),
 
   removeFriend: protectedDatabaseProcedure
-    .input(FriendInputSchema)
+    .input(FriendMutationSchema)
     .output(SuccessSchema)
     .mutation(async ({ ctx, input }) => {
+      assertFriendViewer(ctx.subject.id, input.viewerId);
       await ctx.db
         .delete(friends)
         .where(

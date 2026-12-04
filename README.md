@@ -47,4 +47,16 @@ letting the total fall below zero; attack points are not awarded on a forfeit.
 Completed and forfeited games show a read-only board and **Play again** starts a
 new game at the same difficulty. Returning home refreshes points and games played.
 
+## Leaderboard
+
+Visit `/leaderboard` from the sign-in screen, home page, or battle result to see
+global rankings by total points. It is public, and players with equal scores
+share a rank.
+
+## Friends
+
+While signed in, select **Add friend** next to another player on the leaderboard.
+From the home page or leaderboard, open **Friends** to see each friend's total
+points or remove them from your list. Adding someone does not change their list.
+
 Verify with `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build`.

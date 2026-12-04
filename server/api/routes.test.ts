@@ -12,6 +12,7 @@ import type { Database } from "@/server/db";
 import { relations } from "@/server/db/relations";
 import { games, moves, ships, users } from "@/server/db/schema";
 import { cellKey, resolveAttack, shipCells } from "@/server/game/rules";
+import { initializeProfile } from "@/server/auth/profile";
 import type {
   Attack,
   Cell,
@@ -204,6 +205,42 @@ test("profiles are public, creation is idempotent, and avatars can be updated or
   await assert.rejects(
     guest.profiles.getProfile({ userId: randomUUID() }),
     trpcError("NOT_FOUND"),
+  );
+});
+
+test("signup metadata initializes a missing profile using the authenticated caller", async () => {
+  await db.delete(users).where(eq(users.id, aliceId));
+  assert.equal(
+    await initializeProfile(
+      { user_metadata: { username: " Captain ", user_id: bobId } },
+      alice.profiles,
+    ),
+    true,
+  );
+  const profile = await alice.profiles.getAuthedUserProfile();
+  assert.equal(profile.id, aliceId);
+  assert.equal(profile.username, "Captain");
+  assert.equal(profile.totalPoints, 0);
+  assert.equal((await bob.profiles.getAuthedUserProfile()).username, "Bob");
+  await db.update(users).set({ totalScore: 42 }).where(eq(users.id, aliceId));
+  await initializeProfile(
+    { user_metadata: { username: "Replacement" } },
+    alice.profiles,
+  );
+  const unchanged = await alice.profiles.getAuthedUserProfile();
+  assert.equal(unchanged.username, "Captain");
+  assert.equal(unchanged.totalPoints, 42);
+});
+
+test("missing username metadata waits for profile setup and never creates a partial profile", async () => {
+  await db.delete(users).where(eq(users.id, aliceId));
+  assert.equal(
+    await initializeProfile({ user_metadata: {} }, alice.profiles),
+    false,
+  );
+  assert.equal(
+    (await db.select().from(users).where(eq(users.id, aliceId))).length,
+    0,
   );
 });
 

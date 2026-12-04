@@ -12,7 +12,7 @@
     "start": "next start",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --conditions=react-server --import tsx --test server/game/rules.test.ts server/api/routes.test.ts",
+    "test": "node --conditions=react-server --experimental-test-module-mocks --import tsx --test server/game/rules.test.ts server/api/routes.test.ts server/auth/actions.test.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "drizzle-kit generate",

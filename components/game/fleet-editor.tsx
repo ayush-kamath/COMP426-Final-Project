@@ -231,12 +231,13 @@ export function FleetEditor({
         <FleetBoard
           ships={ships}
           interaction={{
+            mode: "placement",
             selected,
             preview,
             invalidPreview: !!previewError,
             disabled: isSaving,
             onPreview: setCursor,
-            onPlace: placeShip,
+            onSelect: placeShip,
           }}
         />
         <p

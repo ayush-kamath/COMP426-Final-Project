@@ -69,12 +69,12 @@ function UnfinishedGames(): ReactElement {
                 {game.difficulty} opponent
               </p>
               <p className="text-muted-foreground text-sm">
-                {needsSetup ? "Fleet not confirmed" : "Fleet deployed"}
+                {needsSetup ? "Fleet not confirmed" : "Battle in progress"}
               </p>
             </div>
             <Button asChild variant="outline" size="sm">
               <Link href={`/games/${game.gameId}`}>
-                {needsSetup ? "Arrange fleet" : "View fleet"}
+                {needsSetup ? "Arrange fleet" : "Resume battle"}
               </Link>
             </Button>
           </li>

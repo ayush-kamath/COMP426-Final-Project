@@ -33,6 +33,18 @@ fleet, or **Reset** to start over.
 **Confirm fleet** saves all five ships and deploys the computer's fleet. The saved
 fleet survives a page refresh and is accessible from **Your unfinished games** on
 the home page. Unconfirmed arrangements are kept only while the page is open.
-Attack controls and battle results are the next development step.
+After confirming, the game opens two boards: **Enemy waters** accepts attacks on
+untried squares, and **Your waters** shows your fleet and the computer's replies.
+Use the arrow keys to move and Enter or Space to fire. Hits, misses, sinking shots,
+fleet damage, and recent turns are shown after each turn. Requests are serialized
+in the UI, and a failed request rechecks the saved game before another action is
+allowed. Refreshing or choosing **Resume battle** restores the recorded turns.
+
+Sinking all five enemy ships wins the game. Results show the points actually
+awarded: 10 per hit, 25 per ship sunk, and a victory bonus of 100 on Easy or 200 on
+Hard. **Forfeit game** asks for confirmation and deducts up to 10 points without
+letting the total fall below zero; attack points are not awarded on a forfeit.
+Completed and forfeited games show a read-only board and **Play again** starts a
+new game at the same difficulty. Returning home refreshes points and games played.
 
 Verify with `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build`.

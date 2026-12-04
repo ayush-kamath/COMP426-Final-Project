@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import type { ReactElement } from "react";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { NewGame } from "@/components/game/new-game";
+import { PlayerSummary } from "@/components/profile/player-summary";
 import { getCurrentProfile } from "@/server/auth/session";
 
 export default async function HomePage(): Promise<ReactElement> {
@@ -14,25 +15,7 @@ export default async function HomePage(): Promise<ReactElement> {
         <h1 className="text-2xl font-semibold">Battleship Online</h1>
         <LogoutButton />
       </header>
-      <section className="space-y-4" aria-labelledby="welcome">
-        <h2 id="welcome" className="text-xl font-medium">
-          Welcome, {profile.username}.
-        </h2>
-        <dl className="grid grid-cols-2 gap-4 rounded-md border p-4">
-          <div>
-            <dt className="text-muted-foreground text-sm">Total points</dt>
-            <dd className="mt-1 text-2xl font-semibold">
-              {profile.totalPoints}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground text-sm">Games played</dt>
-            <dd className="mt-1 text-2xl font-semibold">
-              {profile.totalGamesPlayed}
-            </dd>
-          </div>
-        </dl>
-      </section>
+      <PlayerSummary initialProfile={profile} />
       <NewGame />
     </main>
   );

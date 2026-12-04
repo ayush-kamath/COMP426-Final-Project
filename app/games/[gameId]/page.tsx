@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactElement } from "react";
-import { FleetSetup } from "@/components/game/fleet-setup";
+import { GameSession } from "@/components/game/game-session";
 import { createCaller } from "@/server/api/root";
 import { getCurrentProfile, requireSubject } from "@/server/auth/session";
 import { GameIdInputSchema } from "@/server/models/game";
@@ -35,7 +35,7 @@ export default async function GamePage({
       >
         ← Back to home
       </Link>
-      <FleetSetup key={game.gameId} initialGame={game} />
+      <GameSession key={game.gameId} initialGame={game} />
     </main>
   );
 }

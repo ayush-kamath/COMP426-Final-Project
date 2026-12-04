@@ -1,0 +1,1234 @@
+{
+  "type": "base",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "51683f71-35cb-42a5-a17b-f87f83e3e2ee",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "attack_result"
+      ],
+      "writes": [
+        "s|enum|public.attack_result",
+        "n|enum|public.attack_result",
+        "e|enum|public.attack_result",
+        "n|type|public.attack_result"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "difficulty"
+      ],
+      "writes": [
+        "s|enum|public.difficulty",
+        "n|enum|public.difficulty",
+        "e|enum|public.difficulty",
+        "n|type|public.difficulty"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "game_status"
+      ],
+      "writes": [
+        "s|enum|public.game_status",
+        "n|enum|public.game_status",
+        "e|enum|public.game_status",
+        "n|type|public.game_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "orientation"
+      ],
+      "writes": [
+        "s|enum|public.orientation",
+        "n|enum|public.orientation",
+        "e|enum|public.orientation",
+        "n|type|public.orientation"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "owner"
+      ],
+      "writes": [
+        "s|enum|public.owner",
+        "n|enum|public.owner",
+        "e|enum|public.owner",
+        "n|type|public.owner"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "ship_type"
+      ],
+      "writes": [
+        "s|enum|public.ship_type",
+        "n|enum|public.ship_type",
+        "e|enum|public.ship_type",
+        "n|type|public.ship_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "friends"
+      ],
+      "writes": [
+        "s|tbl|public.friends",
+        "n|tbl|public.friends",
+        "e|tbl|public.friends",
+        "n|rel|public.friends",
+        "n|type|public.friends",
+        "n|rel|public.friends_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "games"
+      ],
+      "writes": [
+        "s|tbl|public.games",
+        "n|tbl|public.games",
+        "e|tbl|public.games",
+        "n|rel|public.games",
+        "n|type|public.games",
+        "n|rel|public.games_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.difficulty",
+        "n|enum|public.game_status",
+        "n|enum|public.owner"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "moves"
+      ],
+      "writes": [
+        "s|tbl|public.moves",
+        "n|tbl|public.moves",
+        "e|tbl|public.moves",
+        "n|rel|public.moves",
+        "n|type|public.moves",
+        "n|rel|public.moves_pkey",
+        "n|rel|public.moves_game_player_cell_unique",
+        "n|rel|public.moves_game_number_unique"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.owner",
+        "n|enum|public.attack_result"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ships"
+      ],
+      "writes": [
+        "s|tbl|public.ships",
+        "n|tbl|public.ships",
+        "e|tbl|public.ships",
+        "n|rel|public.ships",
+        "n|type|public.ships",
+        "n|rel|public.ships_pkey",
+        "n|rel|public.ships_game_owner_type_unique"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.owner",
+        "n|enum|public.ship_type",
+        "n|enum|public.orientation"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "users"
+      ],
+      "writes": [
+        "s|tbl|public.users",
+        "n|tbl|public.users",
+        "e|tbl|public.users",
+        "n|rel|public.users",
+        "n|type|public.users",
+        "n|rel|public.users_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "friends",
+        "friends_friend_idx"
+      ],
+      "writes": [
+        "s|idx|public.friends_friend_idx",
+        "n|idx|public.friends_friend_idx",
+        "e|idx|public.friends_friend_idx",
+        "n|rel|public.friends_friend_idx"
+      ],
+      "reads": [
+        "n|tbl|public.friends",
+        "n|sch|public",
+        "n|col|public.friends.friend_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "games",
+        "games_user_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.games_user_created_idx",
+        "n|idx|public.games_user_created_idx",
+        "e|idx|public.games_user_created_idx",
+        "n|rel|public.games_user_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.games",
+        "n|sch|public",
+        "n|col|public.games.user_id",
+        "n|col|public.games.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "users",
+        "users_score_idx"
+      ],
+      "writes": [
+        "s|idx|public.users_score_idx",
+        "n|idx|public.users_score_idx",
+        "e|idx|public.users_score_idx",
+        "n|rel|public.users_score_idx"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.users.total_score"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "friends"
+      ],
+      "writes": [
+        "s|fk|public.friends.friends_user_id_users_user_id_fkey",
+        "n|fk|public.friends.friends_user_id_users_user_id_fkey",
+        "e|fk|public.friends.friends_user_id_users_user_id_fkey",
+        "n|con|public.friends.friends_user_id_users_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.friends",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.friends.user_id",
+        "n|col|public.users.user_id",
+        "e|uniqueness|public.users.user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "friends"
+      ],
+      "writes": [
+        "s|fk|public.friends.friends_friend_id_users_user_id_fkey",
+        "n|fk|public.friends.friends_friend_id_users_user_id_fkey",
+        "e|fk|public.friends.friends_friend_id_users_user_id_fkey",
+        "n|con|public.friends.friends_friend_id_users_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.friends",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.friends.friend_id",
+        "n|col|public.users.user_id",
+        "e|uniqueness|public.users.user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "games"
+      ],
+      "writes": [
+        "s|fk|public.games.games_user_id_users_user_id_fkey",
+        "n|fk|public.games.games_user_id_users_user_id_fkey",
+        "e|fk|public.games.games_user_id_users_user_id_fkey",
+        "n|con|public.games.games_user_id_users_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.games",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.games.user_id",
+        "n|col|public.users.user_id",
+        "e|uniqueness|public.users.user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "moves"
+      ],
+      "writes": [
+        "s|fk|public.moves.moves_game_id_games_game_id_fkey",
+        "n|fk|public.moves.moves_game_id_games_game_id_fkey",
+        "e|fk|public.moves.moves_game_id_games_game_id_fkey",
+        "n|con|public.moves.moves_game_id_games_game_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.moves",
+        "n|sch|public",
+        "n|tbl|public.games",
+        "n|sch|public",
+        "n|col|public.moves.game_id",
+        "n|col|public.games.game_id",
+        "e|uniqueness|public.games.game_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ships"
+      ],
+      "writes": [
+        "s|fk|public.ships.ships_game_id_games_game_id_fkey",
+        "n|fk|public.ships.ships_game_id_games_game_id_fkey",
+        "e|fk|public.ships.ships_game_id_games_game_id_fkey",
+        "n|con|public.ships.ships_game_id_games_game_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ships",
+        "n|sch|public",
+        "n|tbl|public.games",
+        "n|sch|public",
+        "n|col|public.ships.game_id",
+        "n|col|public.games.game_id",
+        "e|uniqueness|public.games.game_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "users"
+      ],
+      "writes": [
+        "s|fk|public.users.users_user_id_users_id_fkey",
+        "n|fk|public.users.users_user_id_users_id_fkey",
+        "e|fk|public.users.users_user_id_users_id_fkey",
+        "n|con|public.users.users_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|tbl|auth.users",
+        "n|sch|auth",
+        "n|col|public.users.user_id",
+        "n|col|auth.users.id",
+        "e|uniqueness|auth.users.id"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "schema": "public",
+      "name": "friends",
+      "isRlsEnabled": true,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "games",
+      "isRlsEnabled": true,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "moves",
+      "isRlsEnabled": true,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "ships",
+      "isRlsEnabled": true,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "users",
+      "isRlsEnabled": true,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "attack_result",
+      "values": [
+        "hit",
+        "miss"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "difficulty",
+      "values": [
+        "easy",
+        "hard"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "game_status",
+      "values": [
+        "setup",
+        "active",
+        "completed",
+        "forfeited"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "orientation",
+      "values": [
+        "horizontal",
+        "vertical"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "owner",
+      "values": [
+        "player",
+        "computer"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "ship_type",
+      "values": [
+        "carrier",
+        "battleship",
+        "cruiser",
+        "submarine",
+        "destroyer"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "table": "friends",
+      "name": "user_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "friends",
+      "name": "friend_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "friends",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "games",
+      "name": "game_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "games",
+      "name": "user_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "games",
+      "name": "difficulty",
+      "type": "difficulty",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "games",
+      "name": "status",
+      "type": "game_status",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'setup'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "games",
+      "name": "winner",
+      "type": "owner",
+      "typeSchema": "public",
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "games",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "games",
+      "name": "finished_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "games",
+      "name": "score",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "move_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "game_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "player",
+      "type": "owner",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "row",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "col",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "result",
+      "type": "attack_result",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "sunk_result",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "move_number",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ships",
+      "name": "ship_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ships",
+      "name": "game_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ships",
+      "name": "owner",
+      "type": "owner",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ships",
+      "name": "ship_type",
+      "type": "ship_type",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ships",
+      "name": "start_row",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ships",
+      "name": "start_column",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "ships",
+      "name": "orientation",
+      "type": "orientation",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "user_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "username",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "total_score",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "avatar_url",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "friends",
+      "name": "friends_friend_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "friend_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "games",
+      "name": "games_user_created_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "user_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "created_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "users_score_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "total_score",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "friends",
+      "name": "friends_user_id_users_user_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "user_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "users",
+      "columnsTo": [
+        "user_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "friends",
+      "name": "friends_friend_id_users_user_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "friend_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "users",
+      "columnsTo": [
+        "user_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "games",
+      "name": "games_user_id_users_user_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "user_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "users",
+      "columnsTo": [
+        "user_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "moves_game_id_games_game_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "game_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "games",
+      "columnsTo": [
+        "game_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "ships",
+      "name": "ships_game_id_games_game_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "game_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "games",
+      "columnsTo": [
+        "game_id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "users_user_id_users_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "user_id"
+      ],
+      "schemaTo": "auth",
+      "tableTo": "users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "friends",
+      "name": "friends_pkey",
+      "columns": [
+        "user_id",
+        "friend_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "games",
+      "name": "games_pkey",
+      "columns": [
+        "game_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "moves_pkey",
+      "columns": [
+        "move_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "ships",
+      "name": "ships_pkey",
+      "columns": [
+        "ship_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "users_pkey",
+      "columns": [
+        "user_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "moves_game_player_cell_unique",
+      "nameExplicit": true,
+      "columns": [
+        "game_id",
+        "player",
+        "row",
+        "col"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "moves_game_number_unique",
+      "nameExplicit": true,
+      "columns": [
+        "game_id",
+        "move_number"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "ships",
+      "name": "ships_game_owner_type_unique",
+      "nameExplicit": true,
+      "columns": [
+        "game_id",
+        "owner",
+        "ship_type"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "friends",
+      "name": "friends_no_self",
+      "value": "\"user_id\" <> \"friend_id\"",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "games",
+      "name": "games_state_consistent",
+      "value": "\n      (\"status\" in ('setup', 'active') and \"winner\" is null and \"finished_at\" is null and \"score\" = 0)\n      or (\"status\" = 'completed' and \"winner\" is not null and \"finished_at\" is not null and \"score\" >= 0)\n      or (\"status\" = 'forfeited' and \"winner\" is not null and \"winner\" = 'computer' and \"finished_at\" is not null and \"score\" between -10 and 0)\n    ",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "moves_cell_in_bounds",
+      "value": "\"row\" between 0 and 9 and \"col\" between 0 and 9",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "moves_number_positive",
+      "value": "\"move_number\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "moves",
+      "name": "moves_sunk_requires_hit",
+      "value": "not \"sunk_result\" or \"result\" = 'hit'",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "ships",
+      "name": "ships_origin_in_bounds",
+      "value": "\"start_row\" between 0 and 9 and \"start_column\" between 0 and 9",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "ships",
+      "name": "ships_end_in_bounds",
+      "value": "\n      (case when \"orientation\" = 'horizontal' then \"start_column\" else \"start_row\" end)\n      + (case \"ship_type\" when 'carrier' then 5 when 'battleship' then 4 when 'cruiser' then 3 when 'submarine' then 3 else 2 end) <= 10\n    ",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "users_username_length",
+      "value": "length(trim(\"username\")) between 1 and 32",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "users_total_score_nonnegative",
+      "value": "\"total_score\" >= 0",
+      "entityType": "checks"
+    }
+  ]
+}

@@ -1,0 +1,176 @@
+import {
+  BOARD_SIZE,
+  SHIP_LENGTHS,
+  ShipTypeSchema,
+  type Attack,
+  type Cell,
+  type Difficulty,
+  type ShipPlacement,
+} from "@/server/models/game";
+
+export const SCORING = {
+  hit: 10,
+  sunk: 25,
+  easyWin: 100,
+  hardWin: 200,
+  forfeit: 10,
+} as const;
+
+export function cellKey(cell: Cell) {
+  return `${cell.row},${cell.col}`;
+}
+
+export function shipCells(ship: ShipPlacement): Cell[] {
+  return Array.from({ length: SHIP_LENGTHS[ship.type] }, (_, offset) => ({
+    row: ship.row + (ship.orientation === "vertical" ? offset : 0),
+    col: ship.col + (ship.orientation === "horizontal" ? offset : 0),
+  }));
+}
+
+function inBounds(cell: Cell) {
+  return (
+    cell.row >= 0 &&
+    cell.row < BOARD_SIZE &&
+    cell.col >= 0 &&
+    cell.col < BOARD_SIZE
+  );
+}
+
+export function placementError(ships: ShipPlacement[]): string | undefined {
+  if (
+    ships.length !== ShipTypeSchema.options.length ||
+    new Set(ships.map((ship) => ship.type)).size !==
+      ShipTypeSchema.options.length
+  ) {
+    return "Place exactly one of each of the five ship types.";
+  }
+
+  const occupied = new Set<string>();
+  for (const ship of ships) {
+    for (const cell of shipCells(ship)) {
+      if (!inBounds(cell)) return "Ships must fit entirely within the board.";
+      if (occupied.has(cellKey(cell))) return "Ships cannot overlap.";
+      occupied.add(cellKey(cell));
+    }
+  }
+}
+
+function randomChoice<T>(values: T[], random: () => number): T {
+  if (values.length === 0) throw new Error("No available choices.");
+  return values[Math.floor(random() * values.length)];
+}
+
+export function generateFleet(
+  random: () => number = Math.random,
+): ShipPlacement[] {
+  const fleet: ShipPlacement[] = [];
+  const occupied = new Set<string>();
+
+  for (const type of ShipTypeSchema.options) {
+    const candidates: ShipPlacement[] = [];
+    for (let row = 0; row < BOARD_SIZE; row++) {
+      for (let col = 0; col < BOARD_SIZE; col++) {
+        for (const orientation of ["horizontal", "vertical"] as const) {
+          const ship = { type, row, col, orientation };
+          if (
+            shipCells(ship).every(
+              (cell) => inBounds(cell) && !occupied.has(cellKey(cell)),
+            )
+          ) {
+            candidates.push(ship);
+          }
+        }
+      }
+    }
+    const ship = randomChoice(candidates, random);
+    fleet.push(ship);
+    shipCells(ship).forEach((cell) => occupied.add(cellKey(cell)));
+  }
+  return fleet;
+}
+
+export function sunkShips(
+  ships: ShipPlacement[],
+  attacks: Attack[],
+): ShipPlacement[] {
+  const hits = new Set(
+    attacks.filter((attack) => attack.result === "hit").map(cellKey),
+  );
+  return ships.filter((ship) =>
+    shipCells(ship).every((cell) => hits.has(cellKey(cell))),
+  );
+}
+
+export function resolveAttack(
+  ships: ShipPlacement[],
+  previousAttacks: Attack[],
+  cell: Cell,
+): Attack {
+  const target = cellKey(cell);
+  const hitShip = ships.find((ship) =>
+    shipCells(ship).some((occupied) => cellKey(occupied) === target),
+  );
+  if (!hitShip) return { ...cell, result: "miss", sunk: false };
+
+  const attack: Attack = { ...cell, result: "hit", sunk: false };
+  attack.sunk = sunkShips([hitShip], [...previousAttacks, attack]).length === 1;
+  return attack;
+}
+
+export function chooseComputerAttack(
+  difficulty: Difficulty,
+  attacks: Attack[],
+  knownSunkShips: ShipPlacement[] = [],
+  random: () => number = Math.random,
+): Cell {
+  const tried = new Set(attacks.map(cellKey));
+  if (difficulty === "hard") {
+    // Only revealed sunk ships are supplied here. Unrevealed ship positions never guide targeting.
+    const sunkCells = new Set(knownSunkShips.flatMap(shipCells).map(cellKey));
+    const targets = new Map<string, Cell>();
+    for (const hit of attacks.filter(
+      (attack) => attack.result === "hit" && !sunkCells.has(cellKey(attack)),
+    )) {
+      const neighbors = [
+        { row: hit.row - 1, col: hit.col },
+        { row: hit.row + 1, col: hit.col },
+        { row: hit.row, col: hit.col - 1 },
+        { row: hit.row, col: hit.col + 1 },
+      ];
+      for (const cell of neighbors) {
+        if (inBounds(cell) && !tried.has(cellKey(cell)))
+          targets.set(cellKey(cell), cell);
+      }
+    }
+    if (targets.size > 0) return randomChoice([...targets.values()], random);
+  }
+
+  const available: Cell[] = [];
+  for (let row = 0; row < BOARD_SIZE; row++) {
+    for (let col = 0; col < BOARD_SIZE; col++) {
+      const cell = { row, col };
+      if (!tried.has(cellKey(cell))) available.push(cell);
+    }
+  }
+  return randomChoice(available, random);
+}
+
+export function calculateScore(
+  attacks: Attack[],
+  difficulty: Difficulty,
+  won: boolean,
+) {
+  const attackPoints = attacks.reduce(
+    (total, attack) =>
+      total +
+      (attack.result === "hit" ? SCORING.hit : 0) +
+      (attack.sunk ? SCORING.sunk : 0),
+    0,
+  );
+  const winBonus = won
+    ? difficulty === "hard"
+      ? SCORING.hardWin
+      : SCORING.easyWin
+    : 0;
+  return attackPoints + winBonus;
+}

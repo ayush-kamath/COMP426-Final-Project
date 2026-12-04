@@ -1,13 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  useState,
-  useTransition,
-  type ReactElement,
-  type SubmitEvent,
-} from "react";
+import { useState, type ReactElement, type SubmitEvent } from "react";
+import { useCreateGame } from "@/components/game/use-create-game";
 import { Button } from "@/components/ui/button";
 import type { Difficulty } from "@/server/models/game";
 import { api } from "@/utils/trpc/api";
@@ -85,21 +80,12 @@ function UnfinishedGames(): ReactElement {
 }
 
 export function NewGame(): ReactElement {
-  const router = useRouter();
-  const utils = api.useUtils();
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
-  const [navigating, startTransition] = useTransition();
-  const createGame = api.games.createGame.useMutation({
-    onSuccess(game) {
-      void utils.games.getGames.invalidate();
-      startTransition(() => router.push(`/games/${game.gameId}`));
-    },
-  });
-  const busy = createGame.isPending || navigating;
+  const { mutation: createGame, isCreating } = useCreateGame();
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
-    if (!busy) createGame.mutate({ difficulty });
+    if (!isCreating) createGame.mutate({ difficulty });
   }
 
   return (
@@ -116,8 +102,12 @@ export function NewGame(): ReactElement {
             Choose your opponent, then arrange your fleet.
           </p>
         </div>
-        <form onSubmit={handleSubmit} className="space-y-4" aria-busy={busy}>
-          <fieldset disabled={busy} className="space-y-3">
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4"
+          aria-busy={isCreating}
+        >
+          <fieldset disabled={isCreating} className="space-y-3">
             <legend className="text-sm font-medium">Difficulty</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               {DIFFICULTIES.map(({ value, description }) => (
@@ -151,8 +141,8 @@ export function NewGame(): ReactElement {
               again.
             </p>
           )}
-          <Button type="submit" disabled={busy}>
-            {busy ? "Creating game…" : "Arrange fleet"}
+          <Button type="submit" disabled={isCreating}>
+            {isCreating ? "Creating game…" : "Arrange fleet"}
           </Button>
         </form>
       </section>

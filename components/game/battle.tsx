@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import {
   calculateScore,
   cellKey,
+  cellLabel,
+  hitCellKeys,
   SCORING,
   shipCells,
 } from "@/server/game/rules";
@@ -28,8 +30,7 @@ type BattleProps = {
 };
 
 function attackDescription(attack: Attack): string {
-  const square = `${String.fromCharCode(65 + attack.row)}${attack.col + 1}`;
-  return `${square}: ${attack.sunk ? "hit and ship sunk" : attack.result}`;
+  return `${cellLabel(attack)}: ${attack.sunk ? "hit and ship sunk" : attack.result}`;
 }
 
 type BattleResultProps = Pick<
@@ -160,9 +161,7 @@ export function Battle({
     (attack) => attack.result === "hit",
   ).length;
   const enemySunk = playerAttacks.filter((attack) => attack.sunk).length;
-  const computerHits = new Set(
-    computerAttacks.filter((attack) => attack.result === "hit").map(cellKey),
-  );
+  const computerHits = hitCellKeys(computerAttacks);
   const latestPlayer = playerAttacks.at(-1);
   const latestComputer = computerAttacks.at(-1);
   let instruction = "Your turn. Select an untried square in enemy waters.";

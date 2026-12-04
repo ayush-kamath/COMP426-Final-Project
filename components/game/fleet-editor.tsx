@@ -4,6 +4,7 @@ import { useState, type ReactElement } from "react";
 import { FleetBoard } from "@/components/game/fleet-board";
 import { Button } from "@/components/ui/button";
 import {
+  cellLabel,
   fleetPositionError,
   generateFleet,
   placementError,
@@ -145,7 +146,7 @@ export function FleetEditor({
             let position = "Unplaced";
             if (placed) {
               const direction = placed.orientation === "horizontal" ? "→" : "↓";
-              position = `${String.fromCharCode(65 + placed.row)}${placed.col + 1} · ${direction}`;
+              position = `${cellLabel(placed)} · ${direction}`;
             }
             return (
               <button

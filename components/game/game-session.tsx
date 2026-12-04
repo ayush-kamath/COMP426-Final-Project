@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useRef, useTransition, type ReactElement } from "react";
+import { useRef, type ReactElement } from "react";
 import { Battle } from "@/components/game/battle";
 import { FleetEditor } from "@/components/game/fleet-editor";
+import { useCreateGame } from "@/components/game/use-create-game";
 import { Button } from "@/components/ui/button";
 import type { Cell, ShipPlacement } from "@/server/models/game";
 import { api, type RouterOutputs } from "@/utils/trpc/api";
@@ -13,10 +13,8 @@ type GameSessionProps = {
 };
 
 export function GameSession({ initialGame }: GameSessionProps): ReactElement {
-  const router = useRouter();
   const utils = api.useUtils();
   const actionInFlight = useRef(false);
-  const [navigating, startTransition] = useTransition();
   const input = { gameId: initialGame.gameId };
   const {
     data: game,
@@ -46,14 +44,8 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
   const save = api.games.setShips.useMutation(mutationOptions);
   const attack = api.games.setAttack.useMutation(mutationOptions);
   const forfeit = api.games.forfeitGame.useMutation(mutationOptions);
-  const replay = api.games.createGame.useMutation({
-    onSuccess(created) {
-      void utils.games.getGames.invalidate();
-      startTransition(() => router.push(`/games/${created.gameId}`));
-    },
-  });
+  const { mutation: replay, isCreating: replaying } = useCreateGame();
   const settingUp = game.status === "setup";
-  const replaying = replay.isPending || navigating;
   const busy =
     save.isPending || attack.isPending || forfeit.isPending || replaying;
   const disabled = busy || isError || isFetching;

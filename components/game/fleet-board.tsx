@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type KeyboardEvent, type ReactElement } from "react";
-import { cellKey, shipCells, sunkShips } from "@/server/game/rules";
+import { cellKey, cellLabel, shipCells, sunkShips } from "@/server/game/rules";
 import {
   BOARD_SIZE,
   SHIP_NAMES,
@@ -143,10 +143,10 @@ export function FleetBoard({
               const attack = attacked.get(key);
               const destroyed = destroyedCells.has(key) || attack?.sunk;
               const isPreview = previewCells.has(key);
-              const attackDisabled =
-                targeting && (targeting.disabled || Boolean(attack));
+              const canSelect =
+                !interaction?.disabled && !(targeting && attack);
               const index = row * BOARD_SIZE + col;
-              let label = `${String.fromCharCode(65 + row)}${col + 1}, ${ship ? SHIP_NAMES[ship] : "water"}`;
+              let label = `${cellLabel(cell)}, ${ship ? SHIP_NAMES[ship] : "water"}`;
               let marker = ship ? "●" : "";
               if (isPreview) {
                 label += `, ${invalidPreview ? "invalid" : "valid"} placement preview`;
@@ -187,7 +187,7 @@ export function FleetBoard({
                       data-cell={index}
                       aria-label={label}
                       disabled={placement?.disabled}
-                      aria-disabled={attackDisabled}
+                      aria-disabled={targeting && !canSelect}
                       tabIndex={focused === index ? 0 : -1}
                       onMouseEnter={() => placement?.onPreview(cell)}
                       onFocus={() => {
@@ -197,9 +197,7 @@ export function FleetBoard({
                       onBlur={() => placement?.onPreview(null)}
                       onKeyDown={(event) => moveFocus(event, row, col)}
                       onClick={() => {
-                        if (!interaction.disabled && !attackDisabled) {
-                          interaction.onSelect(cell);
-                        }
+                        if (canSelect) interaction.onSelect(cell);
                       }}
                       className={cn(
                         cellClassName,

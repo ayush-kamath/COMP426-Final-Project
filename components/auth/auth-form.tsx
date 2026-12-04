@@ -1,15 +1,21 @@
 "use client";
 
-import { useActionState, type ComponentProps } from "react";
+import { useActionState, type ComponentProps, type ReactElement } from "react";
 import { completeProfile, login, signup } from "@/app/auth/actions";
 import { Button } from "@/components/ui/button";
 import type { AuthFormState } from "@/server/models/auth";
 
-const actions = { login, signup, profile: completeProfile };
-const labels = {
-  login: "Sign in",
-  signup: "Create account",
-  profile: "Save username",
+const formModes = {
+  login: { submit: login, label: "Sign in" },
+  signup: { submit: signup, label: "Create account" },
+  profile: { submit: completeProfile, label: "Save username" },
+};
+
+type FieldProps = ComponentProps<"input"> & {
+  label: string;
+  errors?: string[];
+  hint?: string;
+  name: string;
 };
 
 function Field({
@@ -18,12 +24,7 @@ function Field({
   hint,
   name,
   ...props
-}: ComponentProps<"input"> & {
-  label: string;
-  errors?: string[];
-  hint?: string;
-  name: string;
-}) {
+}: FieldProps): ReactElement {
   const description = errors?.length ? errors.join(" ") : hint;
   return (
     <div className="space-y-1.5">
@@ -55,9 +56,13 @@ function Field({
   );
 }
 
-export function AuthForm({ mode }: { mode: keyof typeof actions }) {
+type AuthFormProps = { mode: keyof typeof formModes };
+
+export function AuthForm({ mode }: AuthFormProps): ReactElement {
+  const { submit, label } = formModes[mode];
+  const isSignup = mode === "signup";
   const [state, action, pending] = useActionState<AuthFormState, FormData>(
-    actions[mode],
+    submit,
     {},
   );
 
@@ -90,17 +95,13 @@ export function AuthForm({ mode }: { mode: keyof typeof actions }) {
               label="Password"
               name="password"
               type="password"
-              autoComplete={
-                mode === "signup" ? "new-password" : "current-password"
-              }
-              minLength={mode === "signup" ? 8 : undefined}
-              maxLength={mode === "signup" ? 128 : undefined}
+              autoComplete={isSignup ? "new-password" : "current-password"}
+              minLength={isSignup ? 8 : undefined}
+              maxLength={isSignup ? 128 : undefined}
               errors={state.fieldErrors?.password}
-              hint={
-                mode === "signup" ? "Use at least 8 characters." : undefined
-              }
+              hint={isSignup ? "Use at least 8 characters." : undefined}
             />
-            {mode === "signup" ? (
+            {isSignup ? (
               <Field
                 label="Confirm password"
                 name="confirmPassword"
@@ -112,7 +113,7 @@ export function AuthForm({ mode }: { mode: keyof typeof actions }) {
           </>
         ) : null}
         <Button type="submit" className="w-full" disabled={pending}>
-          {pending ? "Please wait…" : labels[mode]}
+          {pending ? "Please wait…" : label}
         </Button>
       </fieldset>
       <div aria-live="polite" aria-atomic="true">

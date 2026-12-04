@@ -1,5 +1,6 @@
 import {
   BOARD_SIZE,
+  OrientationSchema,
   SHIP_LENGTHS,
   ShipTypeSchema,
   type Attack,
@@ -16,8 +17,12 @@ export const SCORING = {
   forfeit: 10,
 } as const;
 
-export function cellKey(cell: Cell) {
+export function cellKey(cell: Cell): string {
   return `${cell.row},${cell.col}`;
+}
+
+export function cellLabel(cell: Cell): string {
+  return `${String.fromCharCode(65 + cell.row)}${cell.col + 1}`;
 }
 
 export function shipCells(ship: ShipPlacement): Cell[] {
@@ -27,7 +32,7 @@ export function shipCells(ship: ShipPlacement): Cell[] {
   }));
 }
 
-function inBounds(cell: Cell) {
+function inBounds(cell: Cell): boolean {
   return (
     cell.row >= 0 &&
     cell.row < BOARD_SIZE &&
@@ -53,8 +58,9 @@ export function fleetPositionError(ships: ShipPlacement[]): string | undefined {
   for (const ship of ships) {
     for (const cell of shipCells(ship)) {
       if (!inBounds(cell)) return "Ships must fit entirely within the board.";
-      if (occupied.has(cellKey(cell))) return "Ships cannot overlap.";
-      occupied.add(cellKey(cell));
+      const key = cellKey(cell);
+      if (occupied.has(key)) return "Ships cannot overlap.";
+      occupied.add(key);
     }
   }
 }
@@ -74,7 +80,7 @@ export function generateFleet(
     const candidates: ShipPlacement[] = [];
     for (let row = 0; row < BOARD_SIZE; row++) {
       for (let col = 0; col < BOARD_SIZE; col++) {
-        for (const orientation of ["horizontal", "vertical"] as const) {
+        for (const orientation of OrientationSchema.options) {
           const ship = { type, row, col, orientation };
           if (
             shipCells(ship).every(
@@ -93,13 +99,17 @@ export function generateFleet(
   return fleet;
 }
 
+export function hitCellKeys(attacks: Attack[]): Set<string> {
+  return new Set(
+    attacks.filter((attack) => attack.result === "hit").map(cellKey),
+  );
+}
+
 export function sunkShips(
   ships: ShipPlacement[],
   attacks: Attack[],
 ): ShipPlacement[] {
-  const hits = new Set(
-    attacks.filter((attack) => attack.result === "hit").map(cellKey),
-  );
+  const hits = hitCellKeys(attacks);
   return ships.filter((ship) =>
     shipCells(ship).every((cell) => hits.has(cellKey(cell))),
   );
@@ -132,9 +142,9 @@ export function chooseComputerAttack(
     // Only revealed sunk ships are supplied here. Unrevealed ship positions never guide targeting.
     const sunkCells = new Set(knownSunkShips.flatMap(shipCells).map(cellKey));
     const targets = new Map<string, Cell>();
-    for (const hit of attacks.filter(
-      (attack) => attack.result === "hit" && !sunkCells.has(cellKey(attack)),
-    )) {
+    for (const hit of attacks) {
+      if (hit.result !== "hit" || sunkCells.has(cellKey(hit))) continue;
+
       const neighbors = [
         { row: hit.row - 1, col: hit.col },
         { row: hit.row + 1, col: hit.col },
@@ -142,8 +152,8 @@ export function chooseComputerAttack(
         { row: hit.row, col: hit.col + 1 },
       ];
       for (const cell of neighbors) {
-        if (inBounds(cell) && !tried.has(cellKey(cell)))
-          targets.set(cellKey(cell), cell);
+        const key = cellKey(cell);
+        if (inBounds(cell) && !tried.has(key)) targets.set(key, cell);
       }
     }
     if (targets.size > 0) return randomChoice([...targets.values()], random);
@@ -163,7 +173,7 @@ export function calculateScore(
   attacks: Attack[],
   difficulty: Difficulty,
   won: boolean,
-) {
+): number {
   const attackPoints = attacks.reduce(
     (total, attack) =>
       total +
@@ -171,10 +181,8 @@ export function calculateScore(
       (attack.sunk ? SCORING.sunk : 0),
     0,
   );
-  const winBonus = won
-    ? difficulty === "hard"
-      ? SCORING.hardWin
-      : SCORING.easyWin
-    : 0;
+  if (!won) return attackPoints;
+
+  const winBonus = difficulty === "hard" ? SCORING.hardWin : SCORING.easyWin;
   return attackPoints + winBonus;
 }

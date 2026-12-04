@@ -24,6 +24,7 @@ import {
   SetAttackInputSchema,
   SetAttackOutputSchema,
   SetShipsInputSchema,
+  ShipTypeSchema,
   type Attack,
 } from "@/server/models/game";
 import { SuccessSchema } from "@/server/models/profile";
@@ -46,14 +47,38 @@ const attackColumns = {
   col: moves.col,
   result: moves.result,
   sunk: moves.sunk,
+  player: moves.player,
 };
+
+type GameAttacks = {
+  playerAttacks: Attack[];
+  computerAttacks: Attack[];
+};
+
+async function readGameAttacks(
+  tx: Transaction,
+  gameId: string,
+): Promise<GameAttacks> {
+  const attacks = await tx
+    .select(attackColumns)
+    .from(moves)
+    .where(eq(moves.gameId, gameId))
+    .orderBy(asc(moves.moveNumber));
+  const playerAttacks: Attack[] = [];
+  const computerAttacks: Attack[] = [];
+  for (const { player, ...attack } of attacks) {
+    const history = player === "player" ? playerAttacks : computerAttacks;
+    history.push(attack);
+  }
+  return { playerAttacks, computerAttacks };
+}
 
 async function ownedGame(
   db: Database | Transaction,
   userId: string,
   gameId: string,
   lock = false,
-) {
+): Promise<typeof games.$inferSelect> {
   const query = db
     .select()
     .from(games)
@@ -112,11 +137,7 @@ export const gamesRouter = createTRPCRouter({
             .select(placementColumns)
             .from(ships)
             .where(and(eq(ships.gameId, game.id), eq(ships.owner, "player")));
-          const attacks = await tx
-            .select({ ...attackColumns, player: moves.player })
-            .from(moves)
-            .where(eq(moves.gameId, game.id))
-            .orderBy(asc(moves.moveNumber));
+          const attacks = await readGameAttacks(tx, game.id);
           return {
             gameId: game.id,
             difficulty: game.difficulty,
@@ -124,12 +145,7 @@ export const gamesRouter = createTRPCRouter({
             winner: game.winner,
             pointsEarned: game.score,
             playerShips,
-            playerAttacks: attacks.filter(
-              (attack) => attack.player === "player",
-            ),
-            computerAttacks: attacks.filter(
-              (attack) => attack.player === "computer",
-            ),
+            ...attacks,
           };
         },
         { isolationLevel: "repeatable read", accessMode: "read only" },
@@ -187,23 +203,14 @@ export const gamesRouter = createTRPCRouter({
           .select({ ...placementColumns, owner: ships.owner })
           .from(ships)
           .where(eq(ships.gameId, game.id));
-        const previousMoves = await tx
-          .select({
-            ...attackColumns,
-            player: moves.player,
-            moveNumber: moves.moveNumber,
-          })
-          .from(moves)
-          .where(eq(moves.gameId, game.id))
-          .orderBy(asc(moves.moveNumber));
         const playerShips = fleet.filter((ship) => ship.owner === "player");
         const computerShips = fleet.filter((ship) => ship.owner === "computer");
-        const playerAttacks: Attack[] = previousMoves.filter(
-          (move) => move.player === "player",
+        const { playerAttacks, computerAttacks } = await readGameAttacks(
+          tx,
+          game.id,
         );
-        const computerAttacks: Attack[] = previousMoves.filter(
-          (move) => move.player === "computer",
-        );
+        const nextMoveNumber =
+          playerAttacks.length + computerAttacks.length + 1;
         if (
           playerAttacks.some(
             (attack) => attack.row === input.row && attack.col === input.col,
@@ -218,29 +225,27 @@ export const gamesRouter = createTRPCRouter({
         const cell = { row: input.row, col: input.col };
         const playerAttack = resolveAttack(computerShips, playerAttacks, cell);
         playerAttacks.push(playerAttack);
-        const playerWon = sunkShips(computerShips, playerAttacks).length === 5;
-        const computerAttack = playerWon
-          ? null
-          : resolveAttack(
-              playerShips,
-              computerAttacks,
-              chooseComputerAttack(
-                game.difficulty,
-                computerAttacks,
-                sunkShips(playerShips, computerAttacks),
-              ),
-            );
-        if (computerAttack) computerAttacks.push(computerAttack);
+        const fleetSize = ShipTypeSchema.options.length;
+        const playerWon =
+          sunkShips(computerShips, playerAttacks).length === fleetSize;
+        let computerAttack: Attack | null = null;
+        if (!playerWon) {
+          const target = chooseComputerAttack(
+            game.difficulty,
+            computerAttacks,
+            sunkShips(playerShips, computerAttacks),
+          );
+          computerAttack = resolveAttack(playerShips, computerAttacks, target);
+          computerAttacks.push(computerAttack);
+        }
         const computerWon =
-          sunkShips(playerShips, computerAttacks).length === 5;
-        const finished = playerWon || computerWon;
-        const status = finished ? ("completed" as const) : ("active" as const);
-        const winner = finished
-          ? playerWon
-            ? ("player" as const)
-            : ("computer" as const)
-          : null;
-        const pointsEarned = finished
+          sunkShips(playerShips, computerAttacks).length === fleetSize;
+        let winner: (typeof games.$inferSelect)["winner"] = null;
+        if (playerWon) winner = "player";
+        else if (computerWon) winner = "computer";
+
+        const status = winner ? ("completed" as const) : ("active" as const);
+        const pointsEarned = winner
           ? calculateScore(playerAttacks, game.difficulty, playerWon)
           : 0;
 
@@ -249,7 +254,7 @@ export const gamesRouter = createTRPCRouter({
             ...playerAttack,
             gameId: game.id,
             player: "player",
-            moveNumber: previousMoves.length + 1,
+            moveNumber: nextMoveNumber,
           },
         ];
         if (computerAttack)
@@ -257,10 +262,10 @@ export const gamesRouter = createTRPCRouter({
             ...computerAttack,
             gameId: game.id,
             player: "computer",
-            moveNumber: previousMoves.length + 2,
+            moveNumber: nextMoveNumber + 1,
           });
         await tx.insert(moves).values(turnMoves);
-        if (finished) {
+        if (winner) {
           await tx
             .update(games)
             .set({

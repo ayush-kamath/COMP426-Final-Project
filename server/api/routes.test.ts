@@ -386,6 +386,29 @@ test("setup runs once, persists both fleets, and keeps the computer's ships priv
   );
 });
 
+test("one-cell submarines can be saved in the bottom-right corner", async () => {
+  for (const orientation of ["horizontal", "vertical"] as const) {
+    const { gameId } = await alice.games.createGame({ difficulty: "easy" });
+    const fleet = playerFleet.map((ship) =>
+      ship.type === "submarine"
+        ? { ...ship, row: 9, col: 9, orientation }
+        : ship,
+    );
+    await alice.games.setShips({ gameId, ships: fleet });
+    const state = await alice.games.getGame({ gameId });
+    assert.equal(state.status, "active");
+    assert.deepEqual(
+      state.playerShips.find((ship) => ship.type === "submarine"),
+      {
+        type: "submarine",
+        row: 9,
+        col: 9,
+        orientation,
+      },
+    );
+  }
+});
+
 test("turns report misses, hits, and sinking, and survive a new caller", async () => {
   const gameId = await startGame("easy");
   assert.equal(
@@ -435,17 +458,18 @@ test("concurrent duplicate attacks produce exactly one computer reply", async ()
 test("a winning attack ends the game, skips the bot, and awards its score once", async () => {
   const gameId = await startGame();
   const targets = computerFleet.flatMap(shipCells);
+  const finalAttack = { gameId, ...targets[targets.length - 1] };
   await seedTurns(
     gameId,
     targets.slice(0, -1),
-    emptyCells(playerFleet).slice(0, 16),
+    emptyCells(playerFleet).slice(0, targets.length - 1),
   );
-  const turn = await alice.games.setAttack({ gameId, ...targets[16] });
+  const turn = await alice.games.setAttack(finalAttack);
   assert.equal(turn.status, "completed");
   assert.equal(turn.winner, "player");
   assert.equal(turn.computerAttack, null);
-  assert.equal(turn.pointsEarned, 495);
-  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 495);
+  assert.equal(turn.pointsEarned, 475);
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 475);
   assert.equal(
     (await alice.profiles.getAuthedUserProfile()).totalGamesPlayed,
     1,
@@ -455,14 +479,14 @@ test("a winning attack ends the game, skips the bot, and awards its score once",
     aliceId,
   );
   await assert.rejects(
-    alice.games.setAttack({ gameId, ...targets[16] }),
+    alice.games.setAttack(finalAttack),
     trpcError("CONFLICT"),
   );
   await assert.rejects(
     alice.games.forfeitGame({ gameId }),
     trpcError("CONFLICT"),
   );
-  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 495);
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 475);
 });
 
 test("a computer win completes the game and blocks additional turns", async () => {
@@ -470,8 +494,11 @@ test("a computer win completes the game and blocks additional turns", async () =
   const hits = playerFleet.flatMap(shipCells);
   const computerCells = [...hits.slice(0, -1), { row: 8, col: 0 }];
   const misses = emptyCells(computerFleet);
-  await seedTurns(gameId, misses.slice(0, 17), computerCells);
-  const turn = await alice.games.setAttack({ gameId, ...misses[17] });
+  await seedTurns(gameId, misses.slice(0, computerCells.length), computerCells);
+  const turn = await alice.games.setAttack({
+    gameId,
+    ...misses[computerCells.length],
+  });
   assert.deepEqual(turn.computerAttack, {
     row: 9,
     col: 1,
@@ -482,7 +509,7 @@ test("a computer win completes the game and blocks additional turns", async () =
   assert.equal(turn.winner, "computer");
   assert.equal(turn.pointsEarned, 0);
   await assert.rejects(
-    alice.games.setAttack({ gameId, ...misses[18] }),
+    alice.games.setAttack({ gameId, ...misses[computerCells.length + 1] }),
     trpcError("CONFLICT"),
   );
 });
@@ -525,28 +552,26 @@ test("simultaneous forfeits in different games cannot overdraw a profile", async
 test("a failed score update rolls back the final attack and allows a safe retry", async () => {
   const gameId = await startGame();
   const targets = computerFleet.flatMap(shipCells);
+  const finalAttack = { gameId, ...targets[targets.length - 1] };
   await seedTurns(
     gameId,
     targets.slice(0, -1),
-    emptyCells(playerFleet).slice(0, 16),
+    emptyCells(playerFleet).slice(0, targets.length - 1),
   );
   await db
     .update(users)
     .set({ totalScore: 2147483647 })
     .where(eq(users.id, aliceId));
-  await assert.rejects(alice.games.setAttack({ gameId, ...targets[16] }));
+  await assert.rejects(alice.games.setAttack(finalAttack));
   const state = await alice.games.getGame({ gameId });
   assert.equal(state.status, "active");
-  assert.equal(state.playerAttacks.length, 16);
+  assert.equal(state.playerAttacks.length, targets.length - 1);
   assert.equal(
     (await alice.profiles.getAuthedUserProfile()).totalPoints,
     2147483647,
   );
   await db.update(users).set({ totalScore: 0 }).where(eq(users.id, aliceId));
-  assert.equal(
-    (await alice.games.setAttack({ gameId, ...targets[16] })).pointsEarned,
-    495,
-  );
+  assert.equal((await alice.games.setAttack(finalAttack)).pointsEarned, 475);
 });
 
 test("RLS prevents direct browser roles from reading hidden fleets", async () => {

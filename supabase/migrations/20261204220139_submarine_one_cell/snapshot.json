@@ -1,0 +1,44 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8f396bae-4c15-4be5-934c-9e2b178d5c22",
+  "prevIds": [
+    "51683f71-35cb-42a5-a17b-f87f83e3e2ee"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "ships"
+      ],
+      "writes": [
+        "s|ck|public.ships.ships_end_in_bounds"
+      ],
+      "reads": [
+        "n|tbl|public.ships",
+        "n|sch|public",
+        "n|col|public.ships.orientation",
+        "n|col|public.ships.start_column",
+        "n|col|public.ships.start_row",
+        "n|col|public.ships.ship_type",
+        "e|col|public.ships.orientation",
+        "e|col|public.ships.start_column",
+        "e|col|public.ships.start_row",
+        "e|col|public.ships.ship_type"
+      ],
+      "sqlHash": "3eccc5ad728f3585"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"ships\",\"ships_end_in_bounds\"]",
+      "set": {
+        "value": "\n      (case when \"orientation\" = 'horizontal' then \"start_column\" else \"start_row\" end)\n      + (case \"ship_type\" when 'carrier' then 5 when 'battleship' then 4 when 'cruiser' then 3 when 'submarine' then 1 else 2 end) <= 10\n    "
+      }
+    }
+  ]
+}

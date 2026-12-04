@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
+import type { ReactElement } from "react";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { NewGame } from "@/components/game/new-game";
 import { getCurrentProfile } from "@/server/auth/session";
 
-export default async function HomePage() {
+export default async function HomePage(): Promise<ReactElement> {
   const profile = await getCurrentProfile();
   if (!profile) redirect("/profile/setup");
 
@@ -30,11 +32,8 @@ export default async function HomePage() {
             </dd>
           </div>
         </dl>
-        <p className="text-muted-foreground text-sm">
-          Your account is ready. Game setup and the battle board are coming
-          next.
-        </p>
       </section>
+      <NewGame />
     </main>
   );
 }

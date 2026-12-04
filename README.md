@@ -21,4 +21,18 @@ Accounts without a valid signup username are sent to `/profile/setup`. The home
 page requires authentication and shows the user's actual points and games played.
 Sign out clears the session in the current browser.
 
+## Game setup
+
+From the home page, choose Easy or Hard and select **Arrange fleet**. On the
+10×10 board, select a ship, use **Rotate** to choose its direction, and click its
+starting square. Keyboard users can move between squares with the arrow keys and
+place ships with Enter or Space. Ships may touch, but cannot overlap or extend
+beyond the board. Select a placed ship to move it, **Randomize** for a complete
+fleet, or **Reset** to start over.
+
+**Confirm fleet** saves all five ships and deploys the computer's fleet. The saved
+fleet survives a page refresh and is accessible from **Your unfinished games** on
+the home page. Unconfirmed arrangements are kept only while the page is open.
+Attack controls and battle results are the next development step.
+
 Verify with `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build`.

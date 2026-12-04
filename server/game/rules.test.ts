@@ -4,6 +4,7 @@ import {
   calculateScore,
   cellKey,
   chooseComputerAttack,
+  fleetPositionError,
   generateFleet,
   placementError,
   resolveAttack,
@@ -12,11 +13,67 @@ import {
 } from "@/server/game/rules";
 import type { Attack, ShipPlacement } from "@/server/models/game";
 
+test("partial fleets allow valid edge placements and reject overlap and overflow", () => {
+  const carrier: ShipPlacement = {
+    type: "carrier",
+    row: 0,
+    col: 5,
+    orientation: "horizontal",
+  };
+  const destroyer: ShipPlacement = {
+    type: "destroyer",
+    row: 8,
+    col: 9,
+    orientation: "vertical",
+  };
+  assert.equal(fleetPositionError([]), undefined);
+  assert.equal(fleetPositionError([carrier, destroyer]), undefined);
+  assert.equal(
+    fleetPositionError([{ ...carrier, col: 6 }]),
+    "Ships must fit entirely within the board.",
+  );
+  assert.equal(
+    fleetPositionError([{ ...destroyer, row: 9 }]),
+    "Ships must fit entirely within the board.",
+  );
+  assert.equal(
+    fleetPositionError([carrier, { ...destroyer, row: 0 }]),
+    "Ships cannot overlap.",
+  );
+  assert.equal(
+    fleetPositionError([carrier, { ...destroyer, row: 1 }]),
+    undefined,
+  );
+  assert.equal(
+    placementError([carrier, destroyer]),
+    "Place exactly one of each of the five ship types.",
+  );
+});
+
 test("random fleets always contain five valid, nonoverlapping ships", () => {
   for (let i = 0; i < 100; i++) {
     const fleet = generateFleet();
     assert.equal(placementError(fleet), undefined);
-    assert.equal(new Set(fleet.flatMap(shipCells).map(cellKey)).size, 17);
+    assert.equal(new Set(fleet.flatMap(shipCells).map(cellKey)).size, 15);
+  }
+});
+
+test("a one-cell submarine fits the corner and sinks on its first hit", () => {
+  for (const orientation of ["horizontal", "vertical"] as const) {
+    const submarine: ShipPlacement = {
+      type: "submarine",
+      row: 9,
+      col: 9,
+      orientation,
+    };
+    assert.deepEqual(shipCells(submarine), [{ row: 9, col: 9 }]);
+    assert.equal(fleetPositionError([submarine]), undefined);
+    assert.deepEqual(resolveAttack([submarine], [], { row: 9, col: 9 }), {
+      row: 9,
+      col: 9,
+      result: "hit",
+      sunk: true,
+    });
   }
 });
 
@@ -77,13 +134,13 @@ test("both strategies can exhaust the board without repeating a cell", () => {
     }
     assert.equal(
       attacks.filter((attack) => attack.result === "hit").length,
-      17,
+      15,
     );
     assert.equal(attacks.filter((attack) => attack.sunk).length, 5);
     assert.equal(
       calculateScore(attacks, difficulty, true),
-      difficulty === "easy" ? 395 : 495,
+      difficulty === "easy" ? 375 : 475,
     );
-    assert.equal(calculateScore(attacks, difficulty, false), 295);
+    assert.equal(calculateScore(attacks, difficulty, false), 275);
   }
 });

@@ -45,6 +45,10 @@ export function placementError(ships: ShipPlacement[]): string | undefined {
     return "Place exactly one of each of the five ship types.";
   }
 
+  return fleetPositionError(ships);
+}
+
+export function fleetPositionError(ships: ShipPlacement[]): string | undefined {
   const occupied = new Set<string>();
   for (const ship of ships) {
     for (const cell of shipCells(ship)) {

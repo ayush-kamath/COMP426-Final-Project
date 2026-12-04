@@ -1,0 +1,41 @@
+import { TRPCError } from "@trpc/server";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import type { ReactElement } from "react";
+import { FleetSetup } from "@/components/game/fleet-setup";
+import { createCaller } from "@/server/api/root";
+import { getCurrentProfile, requireSubject } from "@/server/auth/session";
+import { GameIdInputSchema } from "@/server/models/game";
+
+type GamePageProps = {
+  params: Promise<{ gameId: string }>;
+};
+
+export default async function GamePage({
+  params,
+}: GamePageProps): Promise<ReactElement> {
+  const subject = await requireSubject();
+  const profile = await getCurrentProfile();
+  if (!profile) redirect("/profile/setup");
+  const input = GameIdInputSchema.safeParse(await params);
+  if (!input.success) notFound();
+
+  const game = await createCaller({ subject })
+    .games.getGame(input.data)
+    .catch((error: unknown) => {
+      if (error instanceof TRPCError && error.code === "NOT_FOUND") notFound();
+      throw error;
+    });
+
+  return (
+    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:py-10">
+      <Link
+        href="/"
+        className="text-muted-foreground inline-block text-sm underline-offset-4 hover:underline"
+      >
+        ← Back to home
+      </Link>
+      <FleetSetup key={game.gameId} initialGame={game} />
+    </main>
+  );
+}

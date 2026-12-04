@@ -107,7 +107,7 @@ export const ships = pgTable(
       "ships_end_in_bounds",
       sql`
       (case when ${table.orientation} = 'horizontal' then ${table.col} else ${table.row} end)
-      + (case ${table.type} when 'carrier' then 5 when 'battleship' then 4 when 'cruiser' then 3 when 'submarine' then 3 else 2 end) <= 10
+      + (case ${table.type} when 'carrier' then 5 when 'battleship' then 4 when 'cruiser' then 3 when 'submarine' then 1 else 2 end) <= 10
     `,
     ),
   ],

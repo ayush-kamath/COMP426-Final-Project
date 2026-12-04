@@ -5,8 +5,16 @@ export const SHIP_LENGTHS = {
   carrier: 5,
   battleship: 4,
   cruiser: 3,
-  submarine: 3,
+  submarine: 1,
   destroyer: 2,
+} as const;
+
+export const SHIP_NAMES = {
+  carrier: "Carrier",
+  battleship: "Battleship",
+  cruiser: "Cruiser",
+  submarine: "Submarine",
+  destroyer: "Destroyer",
 } as const;
 
 export const DifficultySchema = z.enum(["easy", "hard"]);

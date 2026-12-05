@@ -31,11 +31,14 @@ export default async function ManualPage() {
     <main className="mx-auto max-w-4xl space-y-8 px-4 py-6 sm:px-6 sm:py-10">
       <nav
         aria-label="Manual navigation"
-        className="flex flex-wrap items-start justify-end gap-2"
+        className="flex flex-wrap items-start gap-2"
       >
-        <Button asChild variant="ghost">
-          <Link href="/">Back to home</Link>
-        </Button>
+        <Link
+          href="/"
+          className="text-muted-foreground mr-auto inline-flex min-h-10 items-center text-sm underline underline-offset-4"
+        >
+          Back to home
+        </Link>
         <Button asChild variant="ghost">
           <Link href="/leaderboard">Leaderboard</Link>
         </Button>

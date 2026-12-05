@@ -29,7 +29,7 @@ export default async function LeaderboardPage(): Promise<ReactElement> {
           </Button>
           {subject && (
             <Button asChild variant="outline" size="sm">
-              <Link href="/friends">Friends</Link>
+              <Link href="/friends">Following list</Link>
             </Button>
           )}
         </div>

@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { getCurrentProfile } from "@/server/auth/session";
 
 export const metadata: Metadata = {
-  title: "Friends | Battleship Online",
-  description: "See your friends and their total points.",
+  title: "Following list | Battleship Online",
+  description: "See the players you follow and their total points.",
 };
 
 export default async function FriendsPage(): Promise<ReactElement> {
@@ -20,9 +20,9 @@ export default async function FriendsPage(): Promise<ReactElement> {
       <header className="flex flex-wrap items-end justify-between gap-4 border-b pb-6">
         <div className="space-y-2">
           <p className="text-muted-foreground text-sm">Battleship Online</p>
-          <h1 className="text-2xl font-semibold">Friends</h1>
+          <h1 className="text-2xl font-semibold">Following list</h1>
           <p className="text-muted-foreground text-sm">
-            See how your friends are scoring.
+            See how the players you follow are scoring.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

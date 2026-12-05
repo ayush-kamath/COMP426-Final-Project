@@ -59,15 +59,27 @@ function BattleResult({
   } else {
     if (game.winner === "player") {
       title = "You won!";
-      description = "You sank all five enemy ships.";
+      description = `You sank all five enemy ships in ${game.playerAttacks.length} guesses.`;
     }
     const attackPoints = calculateScore(
       game.playerAttacks,
       game.difficulty,
       false,
     );
-    const victoryBonus = game.pointsEarned - attackPoints;
-    pointsBreakdown = `${playerHits} hits × ${SCORING.hit} + ${enemySunk} ships sunk × ${SCORING.sunk} + ${victoryBonus} victory bonus.`;
+    const victoryBonus =
+      game.winner === "player"
+        ? game.difficulty === "hard"
+          ? SCORING.hardWin
+          : SCORING.easyWin
+        : 0;
+    // Read the awarded bonus from the stored score so historical results stay accurate.
+    const efficiencyBonus = Math.max(
+      0,
+      game.pointsEarned - attackPoints - victoryBonus,
+    );
+    const efficiencyBreakdown =
+      efficiencyBonus > 0 ? ` + ${efficiencyBonus} efficiency bonus` : "";
+    pointsBreakdown = `${playerHits} hits × ${SCORING.hit} + ${enemySunk} ships sunk × ${SCORING.sunk} + ${victoryBonus} victory bonus${efficiencyBreakdown}.`;
   }
 
   return (

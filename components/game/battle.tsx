@@ -131,7 +131,13 @@ export function Battle({
   onAttack,
   onReplay,
 }: BattleProps): ReactElement {
-  const { status, playerAttacks, computerAttacks, playerShips } = game;
+  const {
+    status,
+    playerAttacks,
+    computerAttacks,
+    playerShips,
+    sunkComputerShips,
+  } = game;
   const finished = status === "completed" || status === "forfeited";
   const playerHits = playerAttacks.filter(
     (attack) => attack.result === "hit",
@@ -250,9 +256,10 @@ export function Battle({
             Enemy waters
           </h2>
           <FleetBoard
-            ships={[]}
+            ships={sunkComputerShips}
             label="Enemy waters"
             attacks={playerAttacks}
+            showWaterLabels={false}
             interaction={
               finished
                 ? undefined

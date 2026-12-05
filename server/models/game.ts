@@ -68,6 +68,7 @@ export const GameHistorySchema = GameSummarySchema.extend({
 });
 export const GameStateSchema = GameSummarySchema.extend({
   playerShips: z.array(ShipPlacementSchema),
+  sunkComputerShips: z.array(ShipPlacementSchema),
   playerAttacks: z.array(AttackSchema),
   computerAttacks: z.array(AttackSchema),
 });

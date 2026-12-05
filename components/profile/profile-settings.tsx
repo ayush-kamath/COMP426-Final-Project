@@ -1,7 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TRPCClientError } from "@trpc/client";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactElement,
+} from "react";
 import { PlayerAvatar } from "@/components/profile/player-avatar";
 import { Button } from "@/components/ui/button";
 import { NewUserInputSchema } from "@/server/models/profile";
@@ -21,7 +27,9 @@ type ProfileSettingsProps = {
   initialProfile: RouterOutputs["profiles"]["getAuthedUserProfile"];
 };
 
-export function ProfileSettings({ initialProfile }: ProfileSettingsProps) {
+export function ProfileSettings({
+  initialProfile,
+}: ProfileSettingsProps): ReactElement {
   const [profile, setProfile] =
     useState<RouterOutputs["profiles"]["getProfile"]>(initialProfile);
   const [username, setUsername] = useState(initialProfile.username);
@@ -33,7 +41,8 @@ export function ProfileSettings({ initialProfile }: ProfileSettingsProps) {
   const save = api.profiles.updateProfile.useMutation();
   const utils = api.useUtils();
 
-  const previewUrl = draft && draft !== "remove" ? draft.previewUrl : null;
+  const avatarUpload = draft === "remove" ? null : draft;
+  const previewUrl = avatarUpload?.previewUrl ?? null;
   const avatarUrl =
     draft === "remove" ? null : (previewUrl ?? profile.avatarUrl);
   const nameChanged = username.trim() !== profile.username;
@@ -45,7 +54,7 @@ export function ProfileSettings({ initialProfile }: ProfileSettingsProps) {
     };
   }, [previewUrl]);
 
-  function chooseAvatar(file?: File) {
+  function chooseAvatar(file?: File): void {
     if (!file) return;
     setStatus("");
     if (
@@ -60,13 +69,13 @@ export function ProfileSettings({ initialProfile }: ProfileSettingsProps) {
     setDraft({ file, previewUrl: URL.createObjectURL(file) });
   }
 
-  function editAvatar(next: "remove" | null) {
+  function editAvatar(next: "remove" | null): void {
     setDraft(next);
     setError("");
     setStatus("");
   }
 
-  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!dirty || saving) return;
 
@@ -84,19 +93,19 @@ export function ProfileSettings({ initialProfile }: ProfileSettingsProps) {
       const storage = draft
         ? createSupabaseComponentClient().storage.from("avatars")
         : null;
-      let nextAvatarUrl: string | null = null;
-      if (storage && draft && draft !== "remove") {
-        nextAvatarUrl = draft.uploadedUrl ?? null;
-        if (!nextAvatarUrl) {
-          const path = `${profile.id}/${crypto.randomUUID()}`;
-          const { error: uploadError } = await storage.upload(path, draft.file);
-          if (uploadError) {
-            setError("Couldn’t upload your avatar. Try again.");
-            return;
-          }
-          nextAvatarUrl = storage.getPublicUrl(path).data.publicUrl;
-          setDraft({ ...draft, uploadedUrl: nextAvatarUrl });
+      let nextAvatarUrl = avatarUpload?.uploadedUrl ?? null;
+      if (storage && avatarUpload && !nextAvatarUrl) {
+        const path = `${profile.id}/${crypto.randomUUID()}`;
+        const { error: uploadError } = await storage.upload(
+          path,
+          avatarUpload.file,
+        );
+        if (uploadError) {
+          setError("Couldn’t upload your avatar. Try again.");
+          return;
         }
+        nextAvatarUrl = storage.getPublicUrl(path).data.publicUrl;
+        setDraft({ ...avatarUpload, uploadedUrl: nextAvatarUrl });
       }
 
       const result = await save.mutateAsync({
@@ -120,22 +129,19 @@ export function ProfileSettings({ initialProfile }: ProfileSettingsProps) {
       void utils.profiles.getProfile.invalidate({ userId: profile.id });
       void utils.leaderboard.getLeaderboard.invalidate();
 
-      if (storage && result.replacedAvatarUrl) {
-        const folder = `${profile.id}/`;
-        const prefix = storage.getPublicUrl(folder).data.publicUrl;
-        const oldFile = result.replacedAvatarUrl.startsWith(prefix)
-          ? result.replacedAvatarUrl.slice(prefix.length)
-          : "";
-        if (/^[\da-f-]{36}$/i.test(oldFile)) {
-          const removed = await storage
-            .remove([`${folder}${oldFile}`])
-            .catch(() => null);
-          if (!removed || removed.error || !removed.data.length) {
-            setStatus(
-              "Profile saved. Couldn’t delete the previous avatar file.",
-            );
-          }
-        }
+      const { replacedAvatarUrl } = result;
+      if (!storage || !replacedAvatarUrl) return;
+      const folder = `${profile.id}/`;
+      const prefix = storage.getPublicUrl(folder).data.publicUrl;
+      if (!replacedAvatarUrl.startsWith(prefix)) return;
+      const oldFile = replacedAvatarUrl.slice(prefix.length);
+      if (!/^[\da-f-]{36}$/i.test(oldFile)) return;
+
+      const removed = await storage
+        .remove([`${folder}${oldFile}`])
+        .catch(() => null);
+      if (!removed || removed.error || !removed.data.length) {
+        setStatus("Profile saved. Couldn’t delete the previous avatar file.");
       }
     } catch (cause) {
       const code =

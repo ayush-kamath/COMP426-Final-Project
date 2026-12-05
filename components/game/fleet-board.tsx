@@ -34,6 +34,7 @@ type FleetBoardProps = {
   attacks?: Attack[];
   label?: string;
   interaction?: BoardInteraction;
+  showWaterLabels?: boolean;
 };
 
 function shipSegments(ship: ShipPlacement) {
@@ -48,6 +49,7 @@ export function FleetBoard({
   attacks = [],
   label = "Your fleet",
   interaction,
+  showWaterLabels = true,
 }: FleetBoardProps): ReactElement {
   const [focused, setFocused] = useState(0);
   const placement = interaction?.mode === "placement" ? interaction : undefined;
@@ -60,7 +62,8 @@ export function FleetBoard({
   const destroyedCells = new Set(
     sunkShips(ships, attacks).flatMap(shipCells).map(cellKey),
   );
-  const fleetVisible = placement !== undefined || ships.length > 0;
+  const labelEmptyCellsAsWater =
+    showWaterLabels && (placement !== undefined || ships.length > 0);
 
   let instructions = "";
   if (placement) {
@@ -156,7 +159,7 @@ export function FleetBoard({
               const index = row * BOARD_SIZE + col;
               const description = [cellLabel(cell)];
               if (ship) description.push(SHIP_NAMES[ship]);
-              else if (fleetVisible) description.push("water");
+              else if (labelEmptyCellsAsWater) description.push("water");
               if (isPreview) {
                 description.push(
                   invalidPreview ? "cannot place here" : "can place here",

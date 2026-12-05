@@ -9,11 +9,14 @@ import type { Database, Transaction } from "@/server/db";
 import { games, moves, ships, users } from "@/server/db/schema";
 import {
   calculateScore,
+  cellKey,
   chooseComputerAttack,
   generateFleet,
+  hitCellKeys,
   placementError,
   resolveAttack,
   SCORING,
+  shipCells,
   sunkShips,
 } from "@/server/game/rules";
 import {
@@ -27,6 +30,7 @@ import {
   SetShipsInputSchema,
   ShipTypeSchema,
   type Attack,
+  type ShipPlacement,
 } from "@/server/models/game";
 import { SuccessSchema } from "@/server/models/profile";
 
@@ -55,6 +59,38 @@ type GameAttacks = {
   playerAttacks: Attack[];
   computerAttacks: Attack[];
 };
+
+function revealedComputerShips(
+  fleet: ShipPlacement[],
+  attacks: Attack[],
+): ShipPlacement[] {
+  const sinkingShots = new Set(
+    attacks.filter((attack) => attack.sunk).map(cellKey),
+  );
+  if (sinkingShots.size === 0) return [];
+
+  const occupied = new Set(fleet.flatMap(shipCells).map(cellKey));
+  const hits = hitCellKeys(attacks);
+  return fleet.filter((ship) => {
+    if (shipCells(ship).some((cell) => sinkingShots.has(cellKey(cell)))) {
+      return true;
+    }
+    if (ship.type !== "submarine" || !hits.has(cellKey(ship))) return false;
+
+    // Older submarines occupied three cells. A recorded sinking shot may be on the former tail.
+    const { row, col, orientation } = ship;
+    const legacyTail = [1, 2].map((offset) =>
+      cellKey({
+        row: row + (orientation === "vertical" ? offset : 0),
+        col: col + (orientation === "horizontal" ? offset : 0),
+      }),
+    );
+    return (
+      legacyTail.every((key) => hits.has(key) && !occupied.has(key)) &&
+      legacyTail.some((key) => sinkingShots.has(key))
+    );
+  });
+}
 
 async function readGameAttacks(
   tx: Transaction,
@@ -150,10 +186,10 @@ export const gamesRouter = createTRPCRouter({
       ctx.db.transaction(
         async (tx) => {
           const game = await ownedGame(tx, ctx.subject.id, input.gameId);
-          const playerShips = await tx
-            .select(placementColumns)
+          const fleet = await tx
+            .select({ ...placementColumns, owner: ships.owner })
             .from(ships)
-            .where(and(eq(ships.gameId, game.id), eq(ships.owner, "player")));
+            .where(eq(ships.gameId, game.id));
           const attacks = await readGameAttacks(tx, game.id);
           return {
             gameId: game.id,
@@ -161,7 +197,11 @@ export const gamesRouter = createTRPCRouter({
             status: game.status,
             winner: game.winner,
             pointsEarned: game.score,
-            playerShips,
+            playerShips: fleet.filter((ship) => ship.owner === "player"),
+            sunkComputerShips: revealedComputerShips(
+              fleet.filter((ship) => ship.owner === "computer"),
+              attacks.playerAttacks,
+            ),
             ...attacks,
           };
         },
@@ -226,8 +266,6 @@ export const gamesRouter = createTRPCRouter({
           tx,
           game.id,
         );
-        const nextMoveNumber =
-          playerAttacks.length + computerAttacks.length + 1;
         if (
           playerAttacks.some(
             (attack) => attack.row === input.row && attack.col === input.col,
@@ -239,12 +277,18 @@ export const gamesRouter = createTRPCRouter({
           });
         }
 
+        const nextMoveNumber =
+          playerAttacks.length + computerAttacks.length + 1;
         const cell = { row: input.row, col: input.col };
         const playerAttack = resolveAttack(computerShips, playerAttacks, cell);
         playerAttacks.push(playerAttack);
         const fleetSize = ShipTypeSchema.options.length;
         const playerWon =
           sunkShips(computerShips, playerAttacks).length === fleetSize;
+
+        let winner: (typeof games.$inferSelect)["winner"] = playerWon
+          ? "player"
+          : null;
         let computerAttack: Attack | null = null;
         if (!playerWon) {
           const target = chooseComputerAttack(
@@ -254,12 +298,10 @@ export const gamesRouter = createTRPCRouter({
           );
           computerAttack = resolveAttack(playerShips, computerAttacks, target);
           computerAttacks.push(computerAttack);
+          if (sunkShips(playerShips, computerAttacks).length === fleetSize) {
+            winner = "computer";
+          }
         }
-        const computerWon =
-          sunkShips(playerShips, computerAttacks).length === fleetSize;
-        let winner: (typeof games.$inferSelect)["winner"] = null;
-        if (playerWon) winner = "player";
-        else if (computerWon) winner = "computer";
 
         const status = winner ? ("completed" as const) : ("active" as const);
         const pointsEarned = winner

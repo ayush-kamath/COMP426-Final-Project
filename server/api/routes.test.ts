@@ -471,6 +471,7 @@ test("setup runs once, persists both fleets, and keeps the computer's ships priv
   assert.equal(state.status, "active");
   assert.equal(state.playerShips.length, 5);
   assert.equal("computerShips" in state, false);
+  assert.deepEqual(state.sunkComputerShips, []);
   assert.deepEqual(state.playerAttacks, []);
   assert.equal(
     (await db.select().from(ships).where(eq(ships.gameId, gameId))).length,
@@ -518,13 +519,62 @@ test("turns report misses, hits, and sinking, and survive a new caller", async (
     assert.equal(turn.playerAttack.sunk, col === 9);
     assert.ok(turn.computerAttack);
     assert.equal(turn.pointsEarned, 0);
+    if (col < 9) {
+      const state = await alice.games.getGame({ gameId });
+      assert.deepEqual(state.sunkComputerShips, []);
+    }
   }
   const resumed = createCaller({ subject: { id: aliceId }, db: database });
   const state = await resumed.games.getGame({ gameId });
   assert.equal(state.playerAttacks.length, 6);
   assert.equal(state.computerAttacks.length, 6);
   assert.equal(state.playerAttacks[5].sunk, true);
+  assert.deepEqual(state.sunkComputerShips, [computerFleet[0]]);
   assert.equal((await resumed.games.getGames()).games[0].gameId, gameId);
+});
+
+test("ship reveals use recorded sinking shots, including old three-cell submarines", async () => {
+  const gameId = await startGame("easy");
+  const submarine = computerFleet.find((ship) => ship.type === "submarine");
+  assert.ok(submarine);
+  const { row, col } = submarine;
+  await db.insert(moves).values({
+    gameId,
+    player: "player",
+    row,
+    col,
+    result: "hit",
+    sunk: false,
+    moveNumber: 1,
+  });
+  assert.deepEqual(
+    (await alice.games.getGame({ gameId })).sunkComputerShips,
+    [],
+  );
+
+  await db.insert(moves).values([
+    {
+      gameId,
+      player: "player",
+      row,
+      col: col + 1,
+      result: "hit",
+      sunk: false,
+      moveNumber: 2,
+    },
+    {
+      gameId,
+      player: "player",
+      row,
+      col: col + 2,
+      result: "hit",
+      sunk: true,
+      moveNumber: 3,
+    },
+  ]);
+  assert.deepEqual((await alice.games.getGame({ gameId })).sunkComputerShips, [
+    submarine,
+  ]);
 });
 
 test("hard mode extends a line of hits from persisted moves", async () => {
@@ -574,6 +624,8 @@ test("a winning attack ends the game, skips the bot, and awards its score once",
   assert.equal(turn.winner, "player");
   assert.equal(turn.computerAttack, null);
   assert.equal(turn.pointsEarned, 900);
+  const finished = await alice.games.getGame({ gameId });
+  assert.deepEqual(new Set(finished.sunkComputerShips), new Set(computerFleet));
   assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 900);
   assert.equal(
     (await alice.profiles.getAuthedUserProfile()).totalGamesPlayed,

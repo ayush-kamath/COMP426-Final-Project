@@ -47,10 +47,10 @@ function inBounds(cell: Cell): boolean {
 }
 
 export function placementError(ships: ShipPlacement[]): string | undefined {
+  const shipTypeCount = ShipTypeSchema.options.length;
   if (
-    ships.length !== ShipTypeSchema.options.length ||
-    new Set(ships.map((ship) => ship.type)).size !==
-      ShipTypeSchema.options.length
+    ships.length !== shipTypeCount ||
+    new Set(ships.map((ship) => ship.type)).size !== shipTypeCount
   ) {
     return "Place exactly one of each of the five ship types.";
   }
@@ -110,14 +110,16 @@ export function hitCellKeys(attacks: Attack[]): Set<string> {
   );
 }
 
+function isShipSunk(ship: ShipPlacement, hits: ReadonlySet<string>): boolean {
+  return shipCells(ship).every((cell) => hits.has(cellKey(cell)));
+}
+
 export function sunkShips(
   ships: ShipPlacement[],
   attacks: Attack[],
 ): ShipPlacement[] {
   const hits = hitCellKeys(attacks);
-  return ships.filter((ship) =>
-    shipCells(ship).every((cell) => hits.has(cellKey(cell))),
-  );
+  return ships.filter((ship) => isShipSunk(ship, hits));
 }
 
 export function resolveAttack(
@@ -131,9 +133,9 @@ export function resolveAttack(
   );
   if (!hitShip) return { ...cell, result: "miss", sunk: false };
 
-  const attack: Attack = { ...cell, result: "hit", sunk: false };
-  attack.sunk = sunkShips([hitShip], [...previousAttacks, attack]).length === 1;
-  return attack;
+  const hits = hitCellKeys(previousAttacks);
+  hits.add(target);
+  return { ...cell, result: "hit", sunk: isShipSunk(hitShip, hits) };
 }
 
 const ORTHOGONAL_OFFSETS = [
@@ -143,6 +145,42 @@ const ORTHOGONAL_OFFSETS = [
   { row: 0, col: 1 },
 ];
 
+function hardAttackTargets(
+  attacks: Attack[],
+  knownSunkShips: ShipPlacement[],
+  tried: ReadonlySet<string>,
+): Cell[] {
+  // Only revealed ships guide targeting on hard mode.
+  const sunkCells = new Set(knownSunkShips.flatMap(shipCells).map(cellKey));
+  const unresolvedHits = attacks.filter(
+    (attack) => attack.result === "hit" && !sunkCells.has(cellKey(attack)),
+  );
+  const unresolvedHitKeys = new Set(unresolvedHits.map(cellKey));
+  const lineEnds = new Map<string, Cell>();
+  const otherNeighbors = new Map<string, Cell>();
+
+  for (const hit of unresolvedHits) {
+    for (const offset of ORTHOGONAL_OFFSETS) {
+      const cell = { row: hit.row + offset.row, col: hit.col + offset.col };
+      const key = cellKey(cell);
+      if (!inBounds(cell) || tried.has(key)) continue;
+
+      const opposite = {
+        row: hit.row - offset.row,
+        col: hit.col - offset.col,
+      };
+      const targets = unresolvedHitKeys.has(cellKey(opposite))
+        ? lineEnds
+        : otherNeighbors;
+      targets.set(key, cell);
+    }
+  }
+
+  // Touching ships can create a line of hits, so keep the other neighbors as a fallback.
+  const targets = lineEnds.size > 0 ? lineEnds : otherNeighbors;
+  return [...targets.values()];
+}
+
 export function chooseComputerAttack(
   difficulty: Difficulty,
   attacks: Attack[],
@@ -151,33 +189,8 @@ export function chooseComputerAttack(
 ): Cell {
   const tried = new Set(attacks.map(cellKey));
   if (difficulty === "hard") {
-    // Only revealed sunk ships are supplied here. Unrevealed ship positions never guide targeting.
-    const sunkCells = new Set(knownSunkShips.flatMap(shipCells).map(cellKey));
-    const unresolvedHits = attacks.filter(
-      (attack) => attack.result === "hit" && !sunkCells.has(cellKey(attack)),
-    );
-    const unresolvedHitKeys = new Set(unresolvedHits.map(cellKey));
-    const lineEnds = new Map<string, Cell>();
-    const otherNeighbors = new Map<string, Cell>();
-    for (const hit of unresolvedHits) {
-      for (const offset of ORTHOGONAL_OFFSETS) {
-        const cell = { row: hit.row + offset.row, col: hit.col + offset.col };
-        const key = cellKey(cell);
-        if (!inBounds(cell) || tried.has(key)) continue;
-
-        const opposite = {
-          row: hit.row - offset.row,
-          col: hit.col - offset.col,
-        };
-        const targets = unresolvedHitKeys.has(cellKey(opposite))
-          ? lineEnds
-          : otherNeighbors;
-        targets.set(key, cell);
-      }
-    }
-    // Touching ships can create a line of hits, so keep the other neighbors as a fallback.
-    const targets = lineEnds.size > 0 ? lineEnds : otherNeighbors;
-    if (targets.size > 0) return randomChoice([...targets.values()], random);
+    const targets = hardAttackTargets(attacks, knownSunkShips, tried);
+    if (targets.length > 0) return randomChoice(targets, random);
   }
 
   const available: Cell[] = [];

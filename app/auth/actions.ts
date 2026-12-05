@@ -15,31 +15,34 @@ import {
 import { NewUserInputSchema } from "@/server/models/profile";
 import { createSupabaseServerClient } from "@/utils/supabase/clients/server";
 
-function publicFormValues(formData: FormData) {
+function invalidForm(error: z.ZodError, formData: FormData): AuthFormState {
   const username = formData.get("username");
   const email = formData.get("email");
   return {
-    username: typeof username === "string" ? username : undefined,
-    email: typeof email === "string" ? email : undefined,
+    fieldErrors: z.flattenError(error).fieldErrors,
+    values: {
+      username: typeof username === "string" ? username : undefined,
+      email: typeof email === "string" ? email : undefined,
+    },
   };
 }
 
-function authError(error: { code?: string }, fallback: string) {
+function authError(error: { code?: string }, fallback: string): string {
   switch (error.code) {
     case "invalid_credentials":
-      return "The email or password is incorrect.";
+      return "Email or password is incorrect. Check both and try again.";
     case "user_already_exists":
       return "An account already exists. Try signing in.";
     case "weak_password":
       return "Choose a stronger password.";
     case "over_request_rate_limit":
-      return "Too many attempts. Please wait a few minutes and try again.";
+      return "Too many attempts. Wait a few minutes and try again.";
     default:
       return fallback;
   }
 }
 
-async function profileDestination(user: User) {
+async function profileDestination(user: User): Promise<"/" | "/profile/setup"> {
   try {
     const ready = await initializeProfile(
       user,
@@ -52,38 +55,34 @@ async function profileDestination(user: User) {
   }
 }
 
+function redirectAfterAuth(
+  destination: "/" | "/profile/setup" | "/login",
+): never {
+  revalidatePath("/", "layout");
+  redirect(destination);
+}
+
 export async function login(
   _previous: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
   const input = LoginInputSchema.safeParse(Object.fromEntries(formData));
-  if (!input.success) {
-    return {
-      fieldErrors: z.flattenError(input.error).fieldErrors,
-      values: publicFormValues(formData),
-    };
-  }
+  if (!input.success) return invalidForm(input.error, formData);
 
   const values = { email: input.data.email };
-  let destination: string;
+  const fallback = "Couldn't sign in. Try again.";
+  let destination: "/" | "/profile/setup";
   try {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.auth.signInWithPassword(input.data);
-    if (error) {
-      return {
-        error: authError(error, "Unable to sign in. Please try again."),
-        values,
-      };
-    }
-    if (!data.user)
-      return { error: "Unable to sign in. Please try again.", values };
+    if (error) return { error: authError(error, fallback), values };
+    if (!data.user) return { error: fallback, values };
     destination = await profileDestination(data.user);
   } catch {
-    return { error: "Unable to reach sign in. Please try again.", values };
+    return { error: fallback, values };
   }
 
-  revalidatePath("/", "layout");
-  redirect(destination);
+  redirectAfterAuth(destination);
 }
 
 export async function signup(
@@ -91,16 +90,12 @@ export async function signup(
   formData: FormData,
 ): Promise<AuthFormState> {
   const input = SignupInputSchema.safeParse(Object.fromEntries(formData));
-  if (!input.success) {
-    return {
-      fieldErrors: z.flattenError(input.error).fieldErrors,
-      values: publicFormValues(formData),
-    };
-  }
+  if (!input.success) return invalidForm(input.error, formData);
 
   const { username, email, password } = input.data;
   const values = { username, email };
-  let destination: string;
+  const fallback = "Couldn't create your account. Try again.";
+  let destination: "/" | "/profile/setup";
   try {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.auth.signUp({
@@ -110,28 +105,19 @@ export async function signup(
         data: { username },
       },
     });
-    if (error) {
-      return {
-        error: authError(
-          error,
-          "Unable to create your account. Please try again.",
-        ),
-        values,
-      };
-    }
+    if (error) return { error: authError(error, fallback), values };
     if (!data.session) {
       return {
-        error: "Unable to finish signing up. Please try signing in.",
+        error: "Couldn't finish signing up. You can try signing in.",
         values,
       };
     }
     destination = await profileDestination(data.session.user);
   } catch {
-    return { error: "Unable to reach sign up. Please try again.", values };
+    return { error: fallback, values };
   }
 
-  revalidatePath("/", "layout");
-  redirect(destination);
+  redirectAfterAuth(destination);
 }
 
 export async function completeProfile(
@@ -140,33 +126,27 @@ export async function completeProfile(
 ): Promise<AuthFormState> {
   const subject = await requireSubject();
   const input = NewUserInputSchema.safeParse(Object.fromEntries(formData));
-  if (!input.success) {
-    return {
-      fieldErrors: z.flattenError(input.error).fieldErrors,
-      values: publicFormValues(formData),
-    };
-  }
+  if (!input.success) return invalidForm(input.error, formData);
 
   try {
     await createCaller({ subject }).profiles.handleNewUser(input.data);
   } catch {
     return {
-      error: "Unable to save your profile. Please try again.",
+      error: "Couldn't save your username. Try again.",
       values: input.data,
     };
   }
-  revalidatePath("/", "layout");
-  redirect("/");
+  redirectAfterAuth("/");
 }
 
 export async function logout(): Promise<AuthFormState> {
+  const failure = { error: "Couldn't sign out. Try again." };
   try {
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.auth.signOut({ scope: "local" });
-    if (error) return { error: "Unable to sign out. Please try again." };
+    if (error) return failure;
   } catch {
-    return { error: "Unable to sign out. Please try again." };
+    return failure;
   }
-  revalidatePath("/", "layout");
-  redirect("/login");
+  redirectAfterAuth("/login");
 }

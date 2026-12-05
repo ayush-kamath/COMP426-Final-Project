@@ -9,18 +9,12 @@ export default async function SignupPage() {
     <main className="mx-auto max-w-sm space-y-6 px-4 py-16">
       <header className="space-y-2">
         <p className="text-muted-foreground text-sm">Battleship Online</p>
-        <h1 className="text-2xl font-semibold">Create an account</h1>
-        <p className="text-muted-foreground text-sm">
-          Choose a username and sign up with your email.
-        </p>
+        <h1 className="text-2xl font-semibold">Create account</h1>
       </header>
       <AuthForm mode="signup" />
-      <p className="text-sm">
-        Already playing?{" "}
-        <Link href="/login" className="underline">
-          Sign in
-        </Link>
-      </p>
+      <Link href="/login" className="inline-block text-sm underline">
+        Sign in
+      </Link>
     </main>
   );
 }

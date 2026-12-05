@@ -28,7 +28,7 @@ export function FriendsList({ viewerId }: FriendsListProps): ReactElement {
     return (
       <p
         role="status"
-        className="text-muted-foreground rounded-lg border p-4 text-sm"
+        className="text-muted-foreground bg-card rounded-lg border p-4 text-sm"
       >
         Loading following list…
       </p>
@@ -44,22 +44,23 @@ export function FriendsList({ viewerId }: FriendsListProps): ReactElement {
         <RetryNotice
           message={
             friends.length
-              ? "Could not refresh your following list. Showing the last loaded list."
-              : "Could not load your following list."
+              ? "Couldn’t refresh your following list."
+              : "Couldn’t load your following list."
           }
           isRetrying={friendsQuery.isFetching}
           onRetry={() => void friendsQuery.refetch()}
+          retryLabel="Refresh following list"
         />
       )}
       {removeFailed && (
         <p role="alert" className="text-destructive text-sm">
-          Could not unfollow this player. Please try again.
+          Couldn’t unfollow this player. Try again.
         </p>
       )}
       {friends.length > 0 && (
         <ul
           aria-label="Your following list"
-          className="divide-y rounded-lg border"
+          className="bg-card divide-y rounded-lg border"
         >
           {friends.map((friend) => (
             <li
@@ -89,11 +90,7 @@ export function FriendsList({ viewerId }: FriendsListProps): ReactElement {
         </ul>
       )}
       {friends.length === 0 && !friendsQuery.isError && (
-        <div className="space-y-3 rounded-lg border p-4">
-          <p className="text-muted-foreground text-sm">
-            Your following list is empty. Follow players from the leaderboard to
-            see their scores here.
-          </p>
+        <div className="bg-card rounded-lg border p-4">
           <Button asChild size="sm">
             <Link href="/leaderboard">Find players</Link>
           </Button>

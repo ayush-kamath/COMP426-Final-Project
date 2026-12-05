@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useState, type KeyboardEvent, type ReactElement } from "react";
+import { SHIP_SPRITES } from "@/components/game/ship-sprites";
 import { cellKey, cellLabel, shipCells, sunkShips } from "@/server/game/rules";
 import {
   BOARD_SIZE,
@@ -34,6 +36,13 @@ type FleetBoardProps = {
   interaction?: BoardInteraction;
 };
 
+function shipSegments(ship: ShipPlacement) {
+  return shipCells(ship).map(
+    (cell, index) =>
+      [cellKey(cell), { ship, image: SHIP_SPRITES[ship.type][index] }] as const,
+  );
+}
+
 export function FleetBoard({
   ships,
   attacks = [],
@@ -45,26 +54,22 @@ export function FleetBoard({
   const targeting = interaction?.mode === "attack" ? interaction : undefined;
   const preview = placement?.preview;
   const invalidPreview = placement?.invalidPreview ?? false;
-  const occupied = new Map(
-    ships.flatMap((ship) =>
-      shipCells(ship).map((cell) => [cellKey(cell), ship.type] as const),
-    ),
-  );
-  const previewCells = new Set(preview ? shipCells(preview).map(cellKey) : []);
+  const occupied = new Map(ships.flatMap(shipSegments));
+  const previewSegments = new Map(preview ? shipSegments(preview) : []);
   const attacked = new Map(attacks.map((attack) => [cellKey(attack), attack]));
   const destroyedCells = new Set(
     sunkShips(ships, attacks).flatMap(shipCells).map(cellKey),
   );
   const latestAttack = attacks.at(-1);
   const latestAttackKey = latestAttack && cellKey(latestAttack);
+  const fleetVisible = placement !== undefined || ships.length > 0;
 
-  let instructions = "Ship positions and recorded attacks.";
+  let instructions = "";
   if (placement) {
     instructions =
-      "Use arrow keys to move and Enter or Space to place the selected ship.";
+      "Move with the arrow keys. Press Enter or Space to place the ship.";
   } else if (targeting) {
-    instructions =
-      "Use arrow keys to move and Enter or Space to attack an untried square.";
+    instructions = "Move with the arrow keys. Press Enter or Space to fire.";
   }
 
   function moveFocus(
@@ -120,7 +125,7 @@ export function FleetBoard({
             <th
               key={col}
               scope="col"
-              className="pb-2 font-mono text-xs font-normal text-slate-500"
+              className="text-muted-foreground pb-2 font-mono text-xs font-normal"
             >
               {col + 1}
             </th>
@@ -132,53 +137,101 @@ export function FleetBoard({
           <tr key={row}>
             <th
               scope="row"
-              className="pr-2 font-mono text-xs font-normal text-slate-500"
+              className="text-muted-foreground pr-2 font-mono text-xs font-normal"
             >
               {String.fromCharCode(65 + row)}
             </th>
             {AXIS.map((col) => {
               const cell = { row, col };
               const key = cellKey(cell);
-              const ship = occupied.get(key);
+              const placedSegment = occupied.get(key);
+              const ship = placedSegment?.ship.type;
+              const previewSegment = previewSegments.get(key);
+              const isPreview = previewSegment !== undefined;
+              const segment = invalidPreview
+                ? placedSegment
+                : (previewSegment ?? placedSegment);
               const attack = attacked.get(key);
               const destroyed = destroyedCells.has(key) || attack?.sunk;
-              const isPreview = previewCells.has(key);
               const canSelect =
                 !interaction?.disabled && !(targeting && attack);
               const index = row * BOARD_SIZE + col;
-              let label = `${cellLabel(cell)}, ${ship ? SHIP_NAMES[ship] : "water"}`;
-              let marker = ship ? "●" : "";
+              const description = [cellLabel(cell)];
+              if (ship) description.push(SHIP_NAMES[ship]);
+              else if (fleetVisible) description.push("water");
+              let marker = "";
               if (isPreview) {
-                label += `, ${invalidPreview ? "invalid" : "valid"} placement preview`;
-                marker = invalidPreview ? "×" : "+";
+                description.push(
+                  invalidPreview ? "cannot place here" : "can place here",
+                );
+                if (invalidPreview) marker = "×";
               }
               if (attack) {
-                label += `, ${attack.result}${destroyed ? ", ship sunk" : ""}`;
+                description.push(destroyed ? "ship sunk" : attack.result);
                 if (attack.result === "miss") marker = "·";
                 else marker = destroyed ? "◆" : "×";
               } else if (targeting) {
-                label += ", untried";
+                description.push("untried");
               }
-              const contents = <span aria-hidden="true">{marker}</span>;
+              if (key === latestAttackKey) description.push("latest shot");
+              const label = description.join(", ");
+              const contents = (
+                <>
+                  {segment && (
+                    <Image
+                      src={segment.image}
+                      alt=""
+                      fill
+                      sizes="3rem"
+                      draggable={false}
+                      className={cn(
+                        "pointer-events-none select-none",
+                        // Overlap rotated slices slightly to cover subpixel seams.
+                        segment.ship.orientation === "vertical" &&
+                          "scale-x-105 rotate-90",
+                        segment === previewSegment && "opacity-55",
+                      )}
+                    />
+                  )}
+                  {marker && (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "relative",
+                        segment &&
+                          "bg-card text-destructive grid size-2/3 place-items-center rounded-sm font-bold",
+                        segment &&
+                          destroyed &&
+                          "bg-destructive text-destructive-foreground",
+                      )}
+                    >
+                      {marker}
+                    </span>
+                  )}
+                </>
+              );
               const cellClassName = cn(
-                "flex aspect-square w-full items-center justify-center border border-sky-200 bg-sky-50 text-xs sm:text-sm",
-                ship && "border-sky-800 bg-sky-700 text-white",
-                ship && ship === placement?.selected && "bg-sky-900",
-                isPreview && "border-teal-600 bg-teal-100 text-teal-900",
+                "absolute inset-0 flex w-full items-center justify-center border-border bg-background text-xs before:pointer-events-none before:absolute before:inset-0 before:border before:border-inherit sm:text-sm",
+                ship &&
+                  ship === placement?.selected &&
+                  "border-input bg-secondary",
+                isPreview && "border-input bg-accent",
                 isPreview &&
                   invalidPreview &&
-                  "border-rose-600 bg-rose-100 text-rose-800",
+                  "border-destructive/65 bg-destructive/10 text-destructive",
                 attack?.result === "miss" &&
-                  "border-slate-300 bg-slate-100 text-xl font-bold text-slate-600",
+                  "border-input/60 bg-muted text-muted-foreground text-xl font-bold",
                 attack?.result === "hit" &&
-                  "border-rose-500 bg-rose-100 font-bold text-rose-900",
-                destroyed && "border-rose-900 bg-rose-800 text-white",
-                key === latestAttackKey && "ring-2 ring-inset ring-slate-900",
+                  "border-destructive/65 bg-destructive/10 text-destructive font-bold",
+                destroyed &&
+                  "border-destructive bg-destructive text-destructive-foreground",
+                key === latestAttackKey &&
+                  "after:pointer-events-none after:absolute after:inset-0 after:ring-2 after:ring-ring after:ring-inset",
               );
               return (
                 <td
                   key={col}
-                  className="p-0"
+                  className="relative p-0 before:block before:aspect-square"
                   aria-label={interaction ? undefined : label}
                 >
                   {interaction ? (
@@ -201,13 +254,13 @@ export function FleetBoard({
                       }}
                       className={cn(
                         cellClassName,
-                        "cursor-crosshair outline-none focus-visible:relative focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-sky-950 focus-visible:ring-offset-1 disabled:cursor-wait",
+                        "focus-visible:ring-ring cursor-crosshair outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-wait",
                         targeting && "aria-disabled:cursor-default",
                         targeting &&
                           !attack &&
                           (targeting.disabled
                             ? "opacity-60"
-                            : "hover:bg-sky-200"),
+                            : "hover:bg-accent"),
                       )}
                     >
                       {contents}

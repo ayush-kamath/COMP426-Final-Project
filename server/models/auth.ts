@@ -8,13 +8,19 @@ export const SubjectSchema = z.object({
 export type Subject = z.infer<typeof SubjectSchema>;
 
 export const LoginInputSchema = z.object({
-  email: z.string().trim().pipe(z.email("Enter a valid email address.")),
+  email: z
+    .string()
+    .trim()
+    .pipe(z.email("Use an address like name@example.com.")),
   password: z.string().min(1, "Enter your password."),
 });
 
 export const SignupInputSchema = LoginInputSchema.extend({
   username: NewUserInputSchema.shape.username,
-  password: z.string().min(8, "Use at least 8 characters.").max(128),
+  password: z
+    .string()
+    .min(8, "Use at least 8 characters.")
+    .max(128, "Use 128 characters or fewer."),
   confirmPassword: z.string(),
 }).refine((input) => input.password === input.confirmPassword, {
   message: "Passwords do not match.",

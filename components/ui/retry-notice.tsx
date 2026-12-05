@@ -15,7 +15,7 @@ export function RetryNotice({
   retryLabel = "Try again",
 }: RetryNoticeProps): ReactElement {
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border p-4">
+    <div className="bg-card flex flex-wrap items-center gap-3 rounded-lg border p-4">
       <p role="alert" className="text-destructive text-sm">
         {message}
       </p>

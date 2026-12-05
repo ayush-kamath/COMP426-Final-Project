@@ -21,9 +21,6 @@ export default async function FriendsPage(): Promise<ReactElement> {
         <div className="space-y-2">
           <p className="text-muted-foreground text-sm">Battleship Online</p>
           <h1 className="text-2xl font-semibold">Following list</h1>
-          <p className="text-muted-foreground text-sm">
-            See how the players you follow are scoring.
-          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm">

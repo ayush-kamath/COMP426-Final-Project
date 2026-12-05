@@ -18,20 +18,20 @@ sign in to an existing account.
 After registration or sign in, the app initializes the public profile through
 `profiles.handleNewUser` using the signup username. Existing profiles are kept.
 Accounts without a valid signup username are sent to `/profile/setup`. The home
-page requires authentication and shows the user's actual points and games played.
+page requires authentication and shows total points and finished games.
 Sign out clears the session in the current browser.
 
 ## Game setup
 
 From the home page, choose Easy or Hard and select **Arrange fleet**. On the
-10×10 board, select a ship, use **Rotate** to choose its direction, and click its
+10×10 board, select a ship, use **Rotate ship** to choose its direction, and click its
 starting square. Keyboard users can move between squares with the arrow keys and
 place ships with Enter or Space. Ships may touch, but cannot overlap or extend
-beyond the board. Select a placed ship to move it, **Randomize** for a complete
-fleet, or **Reset** to start over.
+beyond the board. Select a placed ship to move it, **Randomize fleet** for a
+complete fleet, or **Clear fleet** to start over.
 
 **Confirm fleet** saves all five ships and deploys the computer's fleet. The saved
-fleet survives a page refresh and is accessible from **Your unfinished games** on
+fleet survives a page refresh and is accessible from **Unfinished games** on
 the home page. Unconfirmed arrangements are kept only while the page is open.
 After confirming, the game opens two boards: **Enemy waters** accepts attacks on
 untried squares, and **Your waters** shows your fleet and the computer's replies.
@@ -42,8 +42,8 @@ allowed. Refreshing or choosing **Resume battle** restores the recorded turns.
 
 Sinking all five enemy ships wins the game. Results show the points actually
 awarded: 10 per hit, 25 per ship sunk, and a victory bonus of 100 on Easy or 200 on
-Hard. **Forfeit game** asks for confirmation and deducts up to 10 points without
-letting the total fall below zero; attack points are not awarded on a forfeit.
+Hard. A win also earns 5 points per untried square. **Forfeit game** asks for
+confirmation and ends the game with 0 points awarded.
 Completed and forfeited games show a read-only board and **Play again** starts a
 new game at the same difficulty. Returning home refreshes points and games played.
 
@@ -53,10 +53,9 @@ Visit `/leaderboard` from the sign-in screen, home page, or battle result to see
 global rankings by total points. It is public, and players with equal scores
 share a rank.
 
-## Friends
+## Following list
 
-While signed in, select **Add friend** next to another player on the leaderboard.
-From the home page or leaderboard, open **Friends** to see each friend's total
-points or remove them from your list. Adding someone does not change their list.
+While signed in, select **Follow** next to a player on the leaderboard.
+Open **Following list** to see their total points or select **Unfollow**.
 
 Verify with `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build`.

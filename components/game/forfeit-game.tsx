@@ -21,14 +21,18 @@ export function ForfeitGame({
   return (
     <section
       aria-label="Forfeit game"
-      className="space-y-3 rounded-md border p-4"
+      className={
+        confirming
+          ? "bg-background w-full max-w-sm space-y-3 rounded-md border p-4"
+          : undefined
+      }
     >
       {confirming ? (
         <>
-          <p className="text-sm">
-            Forfeit this game? It will end with 0 points awarded. You can also
-            return home and resume later.
-          </p>
+          <div className="space-y-1 text-sm">
+            <p className="font-semibold">Forfeit this game?</p>
+            <p>This ends the game and awards 0 points.</p>
+          </div>
           <div className="flex flex-wrap gap-3">
             <Button
               type="button"
@@ -52,6 +56,7 @@ export function ForfeitGame({
         <Button
           type="button"
           variant="outline"
+          size="sm"
           disabled={disabled}
           onClick={() => onConfirmationChange(true)}
         >

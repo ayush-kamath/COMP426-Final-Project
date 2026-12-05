@@ -317,28 +317,23 @@ export const gamesRouter = createTRPCRouter({
             code: "CONFLICT",
             message: "Completed games cannot be forfeited.",
           });
-        if (game.status === "forfeited")
-          return {
-            success: true as const,
-            status: "forfeited" as const,
-            winner: "computer" as const,
-            pointsEarned: game.score,
-          };
-
-        await tx
-          .update(games)
-          .set({
-            status: "forfeited",
-            winner: "computer",
-            score: 0,
-            finishedAt: new Date(),
-          })
-          .where(eq(games.id, game.id));
+        const alreadyForfeited = game.status === "forfeited";
+        if (!alreadyForfeited) {
+          await tx
+            .update(games)
+            .set({
+              status: "forfeited",
+              winner: "computer",
+              score: 0,
+              finishedAt: new Date(),
+            })
+            .where(eq(games.id, game.id));
+        }
         return {
           success: true as const,
           status: "forfeited" as const,
           winner: "computer" as const,
-          pointsEarned: 0,
+          pointsEarned: alreadyForfeited ? game.score : 0,
         };
       }),
     ),

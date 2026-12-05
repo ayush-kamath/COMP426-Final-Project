@@ -20,7 +20,7 @@ export default async function LeaderboardPage(): Promise<ReactElement> {
           <p className="text-muted-foreground text-sm">Battleship Online</p>
           <h1 className="text-2xl font-semibold">Leaderboard</h1>
           <p className="text-muted-foreground text-sm">
-            Players are ranked by total points. Tied scores share a rank.
+            Tied scores share a rank.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

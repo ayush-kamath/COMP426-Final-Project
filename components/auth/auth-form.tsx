@@ -4,11 +4,20 @@ import { useActionState, type ComponentProps, type ReactElement } from "react";
 import { completeProfile, login, signup } from "@/app/auth/actions";
 import { Button } from "@/components/ui/button";
 import type { AuthFormState } from "@/server/models/auth";
+import { cn } from "@/utils/cn";
 
 const formModes = {
-  login: { submit: login, label: "Sign in" },
-  signup: { submit: signup, label: "Create account" },
-  profile: { submit: completeProfile, label: "Save username" },
+  login: { submit: login, label: "Sign in", pendingLabel: "Signing in…" },
+  signup: {
+    submit: signup,
+    label: "Create account",
+    pendingLabel: "Creating account…",
+  },
+  profile: {
+    submit: completeProfile,
+    label: "Save username",
+    pendingLabel: "Saving username…",
+  },
 };
 
 type FieldProps = ComponentProps<"input"> & {
@@ -25,7 +34,8 @@ function Field({
   name,
   ...props
 }: FieldProps): ReactElement {
-  const description = errors?.length ? errors.join(" ") : hint;
+  const error = errors?.join(" ");
+  const description = error || hint;
   return (
     <div className="space-y-1.5">
       <label htmlFor={name} className="block text-sm font-medium">
@@ -36,17 +46,15 @@ function Field({
         id={name}
         name={name}
         required
-        aria-invalid={errors?.length ? true : undefined}
+        aria-invalid={error ? true : undefined}
         aria-describedby={description ? `${name}-help` : undefined}
-        className="bg-background focus-visible:ring-ring h-10 w-full rounded-md border px-3 text-base outline-none focus-visible:ring-2"
+        className="bg-card border-input focus-visible:outline-ring aria-invalid:border-destructive h-11 w-full rounded-md border px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2"
       />
       {description ? (
         <p
           id={`${name}-help`}
           className={
-            errors?.length
-              ? "text-destructive text-sm"
-              : "text-muted-foreground text-sm"
+            error ? "text-destructive text-sm" : "text-muted-foreground text-sm"
           }
         >
           {description}
@@ -56,10 +64,10 @@ function Field({
   );
 }
 
-type AuthFormProps = { mode: keyof typeof formModes };
+type AuthFormProps = { mode: keyof typeof formModes; className?: string };
 
-export function AuthForm({ mode }: AuthFormProps): ReactElement {
-  const { submit, label } = formModes[mode];
+export function AuthForm({ mode, className }: AuthFormProps): ReactElement {
+  const { submit, label, pendingLabel } = formModes[mode];
   const isSignup = mode === "signup";
   const [state, action, pending] = useActionState<AuthFormState, FormData>(
     submit,
@@ -67,7 +75,11 @@ export function AuthForm({ mode }: AuthFormProps): ReactElement {
   );
 
   return (
-    <form action={action} className="space-y-4" aria-busy={pending}>
+    <form
+      action={action}
+      className={cn("bg-card rounded-lg border p-5 sm:p-6", className)}
+      aria-busy={pending}
+    >
       <fieldset disabled={pending} className="space-y-4 disabled:opacity-60">
         {mode !== "login" ? (
           <Field
@@ -78,13 +90,13 @@ export function AuthForm({ mode }: AuthFormProps): ReactElement {
             maxLength={32}
             defaultValue={state.values?.username}
             errors={state.fieldErrors?.username}
-            hint="1–32 characters. This is your public display name."
+            hint="Your public name. Use 1 to 32 characters."
           />
         ) : null}
         {mode !== "profile" ? (
           <>
             <Field
-              label="Email"
+              label="Email address"
               name="email"
               type="email"
               autoComplete="email"
@@ -99,7 +111,7 @@ export function AuthForm({ mode }: AuthFormProps): ReactElement {
               minLength={isSignup ? 8 : undefined}
               maxLength={isSignup ? 128 : undefined}
               errors={state.fieldErrors?.password}
-              hint={isSignup ? "Use at least 8 characters." : undefined}
+              hint={isSignup ? "Use 8 to 128 characters." : undefined}
             />
             {isSignup ? (
               <Field
@@ -113,15 +125,15 @@ export function AuthForm({ mode }: AuthFormProps): ReactElement {
           </>
         ) : null}
         <Button type="submit" className="w-full" disabled={pending}>
-          {pending ? "Please wait…" : label}
+          {pending ? pendingLabel : label}
         </Button>
       </fieldset>
       <div aria-live="polite" aria-atomic="true">
         {state.error ? (
-          <p className="text-destructive text-sm">{state.error}</p>
+          <p className="text-destructive mt-3 text-sm">{state.error}</p>
         ) : null}
         {state.fieldErrors ? (
-          <p className="sr-only">Please check the highlighted fields.</p>
+          <p className="sr-only">Check the marked fields.</p>
         ) : null}
       </div>
     </form>

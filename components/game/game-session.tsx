@@ -5,8 +5,12 @@ import { Battle } from "@/components/game/battle";
 import { FleetEditor } from "@/components/game/fleet-editor";
 import { ForfeitGame } from "@/components/game/forfeit-game";
 import { useCreateGame } from "@/components/game/use-create-game";
-import { Button } from "@/components/ui/button";
-import type { Cell, ShipPlacement } from "@/server/models/game";
+import { RetryNotice } from "@/components/ui/retry-notice";
+import {
+  BOARD_SIZE,
+  type Cell,
+  type ShipPlacement,
+} from "@/server/models/game";
 import { api, type RouterOutputs } from "@/utils/trpc/api";
 
 type GameSessionProps = {
@@ -51,12 +55,12 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
   });
   const { mutation: replay, isCreating: replaying } = useCreateGame();
   const settingUp = game.status === "setup";
-  const unfinished = settingUp || game.status === "active";
+  const fighting = game.status === "active";
+  const unfinished = settingUp || fighting;
   const busy =
     save.isPending || attack.isPending || forfeit.isPending || replaying;
   const disabled = busy || isError || isFetching;
   const gameplayDisabled = disabled || (unfinished && confirmingForfeit);
-  const battleError = attack.error ?? forfeit.error;
 
   async function runAction(action: () => Promise<unknown>): Promise<void> {
     if (actionInFlight.current || disabled) return;
@@ -82,7 +86,7 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
 
   function attackCell(cell: Cell): void {
     if (
-      game.status !== "active" ||
+      !fighting ||
       confirmingForfeit ||
       game.playerAttacks.some(
         (previous) => previous.row === cell.row && previous.col === cell.col,
@@ -93,7 +97,7 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
   }
 
   function forfeitGame(): void {
-    if (game.status === "setup" || game.status === "active") {
+    if (unfinished) {
       void runAction(() => forfeit.mutateAsync(input));
     }
   }
@@ -104,62 +108,62 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-2">
-        <p className="font-mono text-xs tracking-widest text-sky-800 uppercase">
-          {game.difficulty} opponent · 10 × 10 waters
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          {settingUp ? "Arrange your fleet" : "Battle at sea"}
-        </h1>
-        <p className="text-muted-foreground max-w-xl text-sm">
-          {settingUp
-            ? "Choose a ship and its direction, then select its starting square. Ships can touch, but cannot overlap."
-            : "Fire into enemy waters. Your opponent replies after each shot. Every resolved turn is saved."}
-        </p>
+      <header className="console-panel flex flex-wrap items-start justify-between gap-4 px-5 py-5 sm:px-8 sm:py-6">
+        <div className="min-w-0 flex-1 basis-80 space-y-2">
+          <h1 className="text-3xl leading-tight font-bold sm:text-4xl">
+            {settingUp ? "Arrange your fleet" : "Battle at sea"}
+          </h1>
+          {settingUp && (
+            <p className="text-muted-foreground text-sm">
+              Select a ship and choose its starting square.
+            </p>
+          )}
+          <p className="text-muted-foreground flex flex-wrap gap-x-3 font-mono text-xs uppercase">
+            <span>{game.difficulty} opponent</span>
+            <span>
+              {BOARD_SIZE} × {BOARD_SIZE}
+            </span>
+          </p>
+        </div>
+        {unfinished && (
+          <ForfeitGame
+            confirming={confirmingForfeit}
+            disabled={disabled}
+            pending={forfeit.isPending}
+            onConfirmationChange={setConfirmingForfeit}
+            onConfirm={forfeitGame}
+          />
+        )}
       </header>
       {isError && (
-        <div className="flex flex-wrap items-center gap-3 rounded-md border border-rose-300 p-4">
-          <p role="alert" className="text-destructive text-sm">
-            Could not check the latest game state. Refresh before taking another
-            action.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy || isFetching}
-            onClick={() => void refetch()}
-          >
-            {isFetching ? "Refreshing…" : "Refresh game"}
-          </Button>
-        </div>
+        <RetryNotice
+          message="Couldn’t refresh the game."
+          isRetrying={busy || isFetching}
+          onRetry={() => void refetch()}
+          retryLabel="Refresh game"
+        />
       )}
-      {battleError && (
+      {attack.error && (
         <p role="alert" className="text-destructive text-sm">
-          {battleError.message} The latest game state is checked before you can
-          try again.
+          Couldn’t confirm your shot. Check the board before firing again.
+        </p>
+      )}
+      {forfeit.error && unfinished && (
+        <p role="alert" className="text-destructive text-sm">
+          Couldn’t forfeit the game. Try again.
         </p>
       )}
       {replay.error && (
         <p role="alert" className="text-destructive text-sm">
-          Could not create your next game. {replay.error.message} Please try
-          again.
+          Couldn’t start a new game. Try Play again.
         </p>
-      )}
-      {unfinished && (
-        <ForfeitGame
-          confirming={confirmingForfeit}
-          disabled={disabled}
-          pending={forfeit.isPending}
-          onConfirmationChange={setConfirmingForfeit}
-          onConfirm={forfeitGame}
-        />
       )}
       {settingUp ? (
         <FleetEditor
           initialShips={game.playerShips}
           isSaving={save.isPending}
           confirmationDisabled={gameplayDisabled}
-          saveError={save.error?.message}
+          saveFailed={Boolean(save.error)}
           onConfirm={confirmFleet}
         />
       ) : (

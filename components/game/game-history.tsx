@@ -14,21 +14,29 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
 });
 
+function gameLabels(game: SavedGame): { result: string; action: string } {
+  switch (game.status) {
+    case "setup":
+      return { result: "Fleet setup", action: "Arrange fleet" };
+    case "active":
+      return { result: "Battle in progress", action: "Resume battle" };
+    case "forfeited":
+      return { result: "Forfeited", action: "View game" };
+    case "completed":
+      return {
+        result: game.winner === "player" ? "You won" : "Computer won",
+        action: "View game",
+      };
+  }
+}
+
 function SavedGameList({ games }: { games: SavedGame[] }): ReactElement {
   return (
-    <ul className="divide-y rounded-md border">
+    <ul className="bg-card divide-y rounded-md border">
       {games.map((game) => {
         const unfinished = game.status === "setup" || game.status === "active";
-        const result =
-          game.status === "setup"
-            ? "Fleet not confirmed"
-            : game.status === "active"
-              ? "Battle in progress"
-              : game.status === "forfeited"
-                ? "Forfeited"
-                : game.winner === "player"
-                  ? "You won"
-                  : "Computer won";
+        const { result, action } = gameLabels(game);
+        const date = game.finishedAt ?? game.createdAt;
         return (
           <li
             key={game.gameId}
@@ -38,29 +46,28 @@ function SavedGameList({ games }: { games: SavedGame[] }): ReactElement {
               <p className="font-medium capitalize">
                 {game.difficulty} opponent
               </p>
-              <p className="text-muted-foreground text-sm">
-                {result} · {game.totalGuesses}{" "}
-                {game.totalGuesses === 1 ? "guess" : "guesses"}
-                {!unfinished &&
-                  ` · ${game.pointsEarned > 0 ? "+" : ""}${game.pointsEarned} points`}
+              <p className="text-muted-foreground flex flex-wrap gap-x-3 text-sm">
+                <span>{result}</span>
+                <span>
+                  {game.totalGuesses}{" "}
+                  {game.totalGuesses === 1 ? "shot" : "shots"}
+                </span>
+                {!unfinished && (
+                  <span>
+                    {game.pointsEarned > 0 ? "+" : ""}
+                    {game.pointsEarned} points
+                  </span>
+                )}
               </p>
               <p className="text-muted-foreground text-sm">
                 {unfinished ? "Started" : "Finished"}{" "}
-                <time
-                  dateTime={(game.finishedAt ?? game.createdAt).toISOString()}
-                >
-                  {dateFormat.format(game.finishedAt ?? game.createdAt)}
+                <time dateTime={date.toISOString()}>
+                  {dateFormat.format(date)}
                 </time>
               </p>
             </div>
             <Button asChild variant="outline" size="sm">
-              <Link href={`/games/${game.gameId}`}>
-                {game.status === "setup"
-                  ? "Arrange fleet"
-                  : game.status === "active"
-                    ? "Resume battle"
-                    : "View game"}
-              </Link>
+              <Link href={`/games/${game.gameId}`}>{action}</Link>
             </Button>
           </li>
         );
@@ -69,7 +76,11 @@ function SavedGameList({ games }: { games: SavedGame[] }): ReactElement {
   );
 }
 
-export function GameHistory({ viewerId }: { viewerId: string }): ReactElement {
+export function GameHistory({
+  viewerId,
+}: {
+  viewerId: string;
+}): ReactElement | null {
   const history = api.games.getGames.useQuery(
     { viewerId },
     { staleTime: 0, retry: false },
@@ -81,6 +92,8 @@ export function GameHistory({ viewerId }: { viewerId: string }): ReactElement {
       </p>
     );
   const games = history.data?.games ?? [];
+  if (!history.isError && games.length === 0) return null;
+
   const unfinished = games.filter(
     (game) => game.status === "setup" || game.status === "active",
   );
@@ -93,40 +106,33 @@ export function GameHistory({ viewerId }: { viewerId: string }): ReactElement {
         <RetryNotice
           message={
             history.data
-              ? "Could not refresh your games. Showing the last loaded games."
-              : "Could not load your games."
+              ? "Couldn’t refresh your games."
+              : "Couldn’t load your games."
           }
           isRetrying={history.isFetching}
           onRetry={() => void history.refetch()}
+          retryLabel="Refresh games"
         />
       )}
-      {(history.data || !history.isError) && (
-        <>
-          <section aria-labelledby="unfinished-games" className="space-y-3">
-            <h2 id="unfinished-games" className="text-lg font-semibold">
-              Your unfinished games
-            </h2>
-            {unfinished.length ? (
+      {games.length > 0 && (
+        <div className="grid items-start gap-6 md:grid-cols-2">
+          {unfinished.length > 0 && (
+            <section aria-labelledby="unfinished-games" className="space-y-3">
+              <h2 id="unfinished-games" className="text-lg font-semibold">
+                Unfinished games
+              </h2>
               <SavedGameList games={unfinished} />
-            ) : (
-              <p className="text-muted-foreground text-sm">
-                No unfinished games. Start a new game above.
-              </p>
-            )}
-          </section>
-          <section aria-labelledby="past-games" className="space-y-3">
-            <h2 id="past-games" className="text-lg font-semibold">
-              Past games
-            </h2>
-            {past.length ? (
+            </section>
+          )}
+          {past.length > 0 && (
+            <section aria-labelledby="past-games" className="space-y-3">
+              <h2 id="past-games" className="text-lg font-semibold">
+                Past games
+              </h2>
               <SavedGameList games={past} />
-            ) : (
-              <p className="text-muted-foreground text-sm">
-                Your completed and forfeited games will appear here.
-              </p>
-            )}
-          </section>
-        </>
+            </section>
+          )}
+        </div>
       )}
     </div>
   );

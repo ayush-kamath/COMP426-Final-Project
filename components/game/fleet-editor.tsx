@@ -26,7 +26,7 @@ type FleetEditorProps = {
   initialShips: ShipPlacement[];
   isSaving: boolean;
   confirmationDisabled: boolean;
-  saveError?: string;
+  saveFailed: boolean;
   onConfirm: (ships: ShipPlacement[]) => void;
 };
 
@@ -34,7 +34,7 @@ export function FleetEditor({
   initialShips,
   isSaving,
   confirmationDisabled,
-  saveError,
+  saveFailed,
   onConfirm,
 }: FleetEditorProps): ReactElement {
   const [ships, setShips] = useState(initialShips);
@@ -44,9 +44,7 @@ export function FleetEditor({
   const [orientation, setOrientation] =
     useState<ShipPlacement["orientation"]>("horizontal");
   const [cursor, setCursor] = useState<Cell | null>(null);
-  const [message, setMessage] = useState(
-    "Select a starting square for your Carrier.",
-  );
+  const [announcement, setAnnouncement] = useState("");
   const [error, setError] = useState<string | null>(null);
   const otherShips = ships.filter((ship) => ship.type !== selected);
   const preview =
@@ -55,10 +53,11 @@ export function FleetEditor({
     ? fleetPositionError([...otherShips, preview])
     : undefined;
   const fleetIsComplete = !placementError(ships);
-  const occupiedSquares = ships.reduce(
-    (total, ship) => total + SHIP_LENGTHS[ship.type],
-    0,
-  );
+
+  function previewPlacement(cell: Cell | null): void {
+    setCursor(cell);
+    if (cell) setError(null);
+  }
 
   function selectShip(type: ShipPlacement["type"]): void {
     setSelected(type);
@@ -66,9 +65,7 @@ export function FleetEditor({
     setError(null);
     const existing = ships.find((ship) => ship.type === type);
     if (existing) setOrientation(existing.orientation);
-    setMessage(
-      `Select a starting square ${existing ? "to move" : "for"} your ${SHIP_NAMES[type]}.`,
-    );
+    setAnnouncement(`Selected ${SHIP_NAMES[type]}.`);
   }
 
   function placeShip(cell: Cell): void {
@@ -87,11 +84,7 @@ export function FleetEditor({
         (type) => !nextShips.some((ship) => ship.type === type),
       ) ?? null;
     setSelected(nextType);
-    let instruction =
-      "All five ships are placed. Confirm your fleet when ready.";
-    if (nextType)
-      instruction = `Select a starting square for your ${SHIP_NAMES[nextType]}.`;
-    setMessage(`${SHIP_NAMES[selected]} placed. ${instruction}`);
+    setAnnouncement(`${SHIP_NAMES[selected]} placed.`);
   }
 
   function randomizeFleet(): void {
@@ -99,9 +92,7 @@ export function FleetEditor({
     setSelected(null);
     setCursor(null);
     setError(null);
-    setMessage(
-      "All five ships randomly placed. Select any ship to adjust it, or confirm your fleet.",
-    );
+    setAnnouncement("Fleet randomized.");
   }
 
   function resetFleet(): void {
@@ -110,7 +101,7 @@ export function FleetEditor({
     setOrientation("horizontal");
     setCursor(null);
     setError(null);
-    setMessage("Fleet reset. Select a starting square for your Carrier.");
+    setAnnouncement("Fleet cleared.");
   }
 
   function rotateShip(): void {
@@ -129,7 +120,7 @@ export function FleetEditor({
     <div className="grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
       <section
         aria-labelledby="fleet-heading"
-        className="space-y-4"
+        className="bg-card space-y-4 rounded-lg border p-3 sm:p-5"
         aria-busy={isSaving}
       >
         <div className="flex items-baseline justify-between">
@@ -137,17 +128,12 @@ export function FleetEditor({
             Your ships
           </h2>
           <span className="text-muted-foreground text-sm">
-            {ships.length} / 5 placed
+            {ships.length} / {SHIP_ORDER.length} placed
           </span>
         </div>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
           {SHIP_ORDER.map((type) => {
             const placed = ships.find((ship) => ship.type === type);
-            let position = "Unplaced";
-            if (placed) {
-              const direction = placed.orientation === "horizontal" ? "→" : "↓";
-              position = `${cellLabel(placed)} · ${direction}`;
-            }
             return (
               <button
                 key={type}
@@ -156,8 +142,8 @@ export function FleetEditor({
                 disabled={isSaving}
                 onClick={() => selectShip(type)}
                 className={cn(
-                  "flex items-center justify-between gap-3 rounded-md border p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-sky-700 disabled:opacity-50",
-                  selected === type && "border-sky-700 bg-sky-50",
+                  "focus-visible:outline-ring flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50",
+                  selected === type && "border-ring bg-accent",
                 )}
               >
                 <span>
@@ -169,21 +155,15 @@ export function FleetEditor({
                     {SHIP_LENGTHS[type] === 1 ? "square" : "squares"}
                   </span>
                 </span>
-                <span
-                  className={cn(
-                    "text-xs",
-                    placed ? "text-teal-800" : "text-slate-500",
-                  )}
-                >
-                  {position}
-                </span>
+                {placed && (
+                  <span className="text-muted-foreground font-mono text-xs">
+                    {cellLabel(placed)} {placed.orientation}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
-        <p className="text-muted-foreground text-xs">
-          Select a placed ship to move it. Your fleet is saved when you confirm.
-        </p>
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
@@ -191,7 +171,7 @@ export function FleetEditor({
             disabled={isSaving}
             onClick={randomizeFleet}
           >
-            Randomize
+            Randomize fleet
           </Button>
           <Button
             type="button"
@@ -199,13 +179,13 @@ export function FleetEditor({
             disabled={isSaving || ships.length === 0}
             onClick={resetFleet}
           >
-            Reset
+            Clear fleet
           </Button>
         </div>
       </section>
       <section
         aria-labelledby="board-heading"
-        className="space-y-4 rounded-lg border p-3 sm:p-5"
+        className="bg-card space-y-4 rounded-lg border p-3 sm:p-5"
         aria-busy={isSaving}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -213,11 +193,12 @@ export function FleetEditor({
             <h2 id="board-heading" className="font-semibold">
               Your waters
             </h2>
-            <p className="text-muted-foreground text-sm">
-              {selected
-                ? `${SHIP_NAMES[selected]} · ${orientation}`
-                : "Fleet ready to confirm"}
-            </p>
+            {selected && (
+              <p className="text-muted-foreground flex flex-wrap gap-x-3 text-sm">
+                <span>{SHIP_NAMES[selected]}</span>
+                <span className="capitalize">{orientation}</span>
+              </p>
+            )}
           </div>
           <Button
             type="button"
@@ -226,7 +207,7 @@ export function FleetEditor({
             disabled={isSaving || !selected}
             onClick={rotateShip}
           >
-            Rotate {orientation === "horizontal" ? "↓" : "→"}
+            Rotate ship
           </Button>
         </div>
         <FleetBoard
@@ -237,42 +218,41 @@ export function FleetEditor({
             preview,
             invalidPreview: !!previewError,
             disabled: isSaving,
-            onPreview: setCursor,
+            onPreview: previewPlacement,
             onSelect: placeShip,
           }}
         />
         <p
-          className={cn(
-            "min-h-10 text-sm",
-            previewError ? "text-rose-800" : "text-muted-foreground",
-          )}
+          className={
+            previewError && !error ? "text-destructive text-sm" : "sr-only"
+          }
           role="status"
         >
-          {previewError ?? message}
+          {error ? "" : (previewError ?? announcement)}
         </p>
         {error && (
           <p role="alert" className="text-destructive text-sm">
             {error}
           </p>
         )}
-        {saveError !== undefined && (
+        {saveFailed && (
           <p role="alert" className="text-destructive text-sm">
-            Could not confirm your fleet. {saveError} Your arrangement is still
-            here; please try again.
+            Couldn’t confirm your fleet. Your placements are here.
           </p>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-          <p className="text-muted-foreground text-xs">
-            {fleetIsComplete
-              ? `5 ships · ${occupiedSquares} occupied squares · ready`
-              : "Place all five ships to confirm."}
-          </p>
+          {!fleetIsComplete && (
+            <p className="text-muted-foreground text-xs">
+              Place all {SHIP_ORDER.length} ships to confirm.
+            </p>
+          )}
           <Button
             type="button"
+            className="ml-auto"
             disabled={isSaving || !fleetIsComplete || confirmationDisabled}
             onClick={confirmFleet}
           >
-            {isSaving ? "Saving fleet…" : "Confirm fleet"}
+            {isSaving ? "Confirming fleet…" : "Confirm fleet"}
           </Button>
         </div>
       </section>

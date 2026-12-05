@@ -28,12 +28,12 @@ export default async function GamePage({
     });
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:py-10">
+    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       <Link
         href="/"
         className="text-muted-foreground inline-block text-sm underline-offset-4 hover:underline"
       >
-        ← Back to home
+        Back to home
       </Link>
       <GameSession key={game.gameId} initialGame={game} />
     </main>

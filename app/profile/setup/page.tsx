@@ -9,10 +9,7 @@ export default async function ProfileSetupPage() {
     <main className="mx-auto max-w-sm space-y-6 px-4 py-16">
       <header className="space-y-2">
         <p className="text-muted-foreground text-sm">Battleship Online</p>
-        <h1 className="text-2xl font-semibold">Finish your profile</h1>
-        <p className="text-muted-foreground text-sm">
-          You are signed in. Choose a public username to continue.
-        </p>
+        <h1 className="text-2xl font-semibold">Choose a username</h1>
       </header>
       <AuthForm mode="profile" />
       <LogoutButton />

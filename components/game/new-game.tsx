@@ -7,8 +7,8 @@ import { SCORING } from "@/server/game/rules";
 import type { Difficulty } from "@/server/models/game";
 
 const DIFFICULTIES = [
-  { value: "easy", description: "A relaxed opponent that fires at random." },
-  { value: "hard", description: "An opponent that follows up on its hits." },
+  { value: "easy", description: "Fires at random" },
+  { value: "hard", description: "Targets squares near hits" },
 ] as const;
 
 export function NewGame(): ReactElement {
@@ -21,68 +21,59 @@ export function NewGame(): ReactElement {
   }
 
   return (
-    <div className="space-y-8">
-      <section
-        aria-labelledby="new-game"
-        className="space-y-5 rounded-lg border p-5"
+    <section
+      aria-labelledby="new-game"
+      className="bg-card space-y-5 p-5 sm:p-8"
+    >
+      <h2 id="new-game" className="text-2xl font-semibold">
+        New game
+      </h2>
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4"
+        aria-busy={isCreating}
       >
-        <div>
-          <h2 id="new-game" className="text-xl font-semibold">
-            New game
-          </h2>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Choose your opponent, then arrange your fleet.
+        <fieldset disabled={isCreating} className="space-y-3">
+          <legend className="text-sm font-medium">Difficulty</legend>
+          <div className="grid gap-3 min-[360px]:grid-cols-2">
+            {DIFFICULTIES.map(({ value, description }) => (
+              <label
+                key={value}
+                className="has-checked:border-ring has-checked:bg-accent has-focus-visible:outline-ring grid cursor-pointer grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 rounded-md border p-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+              >
+                <input
+                  type="radio"
+                  name="difficulty"
+                  value={value}
+                  checked={difficulty === value}
+                  onChange={() => setDifficulty(value)}
+                  className="accent-primary"
+                />
+                <span className="font-semibold capitalize">{value}</span>
+                <span className="text-muted-foreground col-span-2 text-sm leading-snug">
+                  {description}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <p className="text-muted-foreground text-sm">
+          A win earns {SCORING.efficiencyPerUntriedCell} extra points per
+          untried square.
+        </p>
+        {createGame.error && (
+          <p role="alert" className="text-destructive text-sm">
+            Couldn’t start a game. Try Arrange fleet again.
           </p>
-        </div>
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4"
-          aria-busy={isCreating}
+        )}
+        <Button
+          type="submit"
+          disabled={isCreating}
+          className="w-full sm:w-auto"
         >
-          <fieldset disabled={isCreating} className="space-y-3">
-            <legend className="text-sm font-medium">Difficulty</legend>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {DIFFICULTIES.map(({ value, description }) => (
-                <label
-                  key={value}
-                  className="flex cursor-pointer items-start gap-3 rounded-md border p-4 has-checked:border-sky-700 has-checked:bg-sky-50 has-focus-visible:ring-2 has-focus-visible:ring-sky-700"
-                >
-                  <input
-                    type="radio"
-                    name="difficulty"
-                    value={value}
-                    checked={difficulty === value}
-                    onChange={() => setDifficulty(value)}
-                    className="mt-1 accent-sky-700"
-                  />
-                  <span>
-                    <span className="block font-semibold capitalize">
-                      {value}
-                    </span>
-                    <span className="text-muted-foreground mt-1 block text-sm">
-                      {description}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <p className="text-muted-foreground text-sm">
-            Winning adds {SCORING.efficiencyPerUntriedCell} points for each
-            untried square. Every extra guess reduces that bonus by{" "}
-            {SCORING.efficiencyPerUntriedCell} points.
-          </p>
-          {createGame.error && (
-            <p role="alert" className="text-destructive text-sm">
-              Could not create your game. {createGame.error.message} Please try
-              again.
-            </p>
-          )}
-          <Button type="submit" disabled={isCreating}>
-            {isCreating ? "Creating game…" : "Arrange fleet"}
-          </Button>
-        </form>
-      </section>
-    </div>
+          {isCreating ? "Creating game…" : "Arrange fleet"}
+        </Button>
+      </form>
+    </section>
   );
 }

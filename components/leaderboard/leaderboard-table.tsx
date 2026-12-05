@@ -64,7 +64,7 @@ export function LeaderboardTable({
     return (
       <p
         role="status"
-        className="text-muted-foreground rounded-lg border p-4 text-sm"
+        className="text-muted-foreground bg-card rounded-lg border p-4 text-sm"
       >
         Loading rankings…
       </p>
@@ -80,28 +80,29 @@ export function LeaderboardTable({
         <RetryNotice
           message={
             players?.length
-              ? "Could not refresh rankings. Showing the last loaded scores."
-              : "Could not load rankings."
+              ? "Couldn’t refresh rankings."
+              : "Couldn’t load rankings."
           }
           isRetrying={leaderboard.isFetching}
           onRetry={() => void leaderboard.refetch()}
+          retryLabel="Refresh rankings"
         />
       )}
       {viewerId && friendsQuery.isError && (
         <RetryNotice
-          message="Could not check your following list."
+          message="Couldn’t check who you follow."
           isRetrying={friendsQuery.isFetching}
           onRetry={() => void friendsQuery.refetch()}
-          retryLabel="Retry following list"
+          retryLabel="Refresh following list"
         />
       )}
       {addFailed && (
         <p role="alert" className="text-destructive text-sm">
-          Could not follow this player. Please try again.
+          Couldn’t follow this player. Try again.
         </p>
       )}
       {players && players.length > 0 && (
-        <div className="overflow-hidden rounded-lg border">
+        <div className="bg-card rounded-lg border">
           <table className="w-full table-fixed text-left text-sm">
             <caption className="sr-only">Global player rankings</caption>
             <thead className="bg-muted/50">
@@ -126,7 +127,7 @@ export function LeaderboardTable({
             <tbody className="divide-y border-t">
               {players.map((player) => (
                 <tr key={player.userId}>
-                  <td className="px-3 py-3 tabular-nums sm:px-4">
+                  <td className="px-3 py-3 font-mono tabular-nums sm:px-4">
                     {player.rank}
                   </td>
                   <th
@@ -139,7 +140,7 @@ export function LeaderboardTable({
                       {renderFriendAction(player)}
                     </div>
                   </th>
-                  <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums sm:px-4">
+                  <td className="px-3 py-3 text-right font-mono whitespace-nowrap tabular-nums sm:px-4">
                     {formatPoints.format(player.totalPoints)}
                   </td>
                 </tr>
@@ -149,8 +150,8 @@ export function LeaderboardTable({
         </div>
       )}
       {players?.length === 0 && !leaderboard.isError && (
-        <p className="text-muted-foreground rounded-lg border p-4 text-sm">
-          No players are ranked yet.
+        <p className="text-muted-foreground bg-card rounded-lg border p-4 text-sm">
+          No rankings yet
         </p>
       )}
     </div>

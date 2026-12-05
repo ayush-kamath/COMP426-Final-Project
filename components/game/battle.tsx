@@ -11,8 +11,15 @@ import {
   hitCellKeys,
   SCORING,
   shipCells,
+  victoryBonus,
 } from "@/server/game/rules";
-import { SHIP_NAMES, type Attack, type Cell } from "@/server/models/game";
+import {
+  SHIP_NAMES,
+  ShipTypeSchema,
+  type Attack,
+  type Cell,
+} from "@/server/models/game";
+import { cn } from "@/utils/cn";
 import type { RouterOutputs } from "@/utils/trpc/api";
 
 type GameState = RouterOutputs["games"]["getGame"];
@@ -29,7 +36,9 @@ type BattleProps = {
 };
 
 function attackDescription(attack: Attack): string {
-  return `${cellLabel(attack)}: ${attack.sunk ? "hit and ship sunk" : attack.result}`;
+  const square = cellLabel(attack);
+  if (attack.sunk) return `sank a ship at ${square}`;
+  return attack.result === "hit" ? `hit ${square}` : `missed at ${square}`;
 }
 
 type BattleResultProps = Pick<
@@ -48,58 +57,57 @@ function BattleResult({
   playerHits,
   enemySunk,
 }: BattleResultProps): ReactElement {
-  let title = "Computer wins";
-  let description = "The computer sank all five of your ships.";
-  let pointsBreakdown: string;
-  if (game.status === "forfeited") {
-    title = "Game forfeited";
-    description = "You conceded this game to the computer.";
-    pointsBreakdown = "Forfeited games award 0 points.";
-  } else {
-    if (game.winner === "player") {
-      title = "You won!";
-      description = `You sank all five enemy ships in ${game.playerAttacks.length} guesses.`;
-    }
-    const attackPoints = calculateScore(
-      game.playerAttacks,
-      game.difficulty,
-      false,
-    );
-    const victoryBonus =
-      game.winner === "player"
-        ? game.difficulty === "hard"
-          ? SCORING.hardWin
-          : SCORING.easyWin
-        : 0;
-    // Read the awarded bonus from the stored score so historical results stay accurate.
-    const efficiencyBonus = Math.max(
-      0,
-      game.pointsEarned - attackPoints - victoryBonus,
-    );
-    const efficiencyBreakdown =
-      efficiencyBonus > 0 ? ` + ${efficiencyBonus} efficiency bonus` : "";
-    pointsBreakdown = `${playerHits} hits × ${SCORING.hit} + ${enemySunk} ships sunk × ${SCORING.sunk} + ${victoryBonus} victory bonus${efficiencyBreakdown}.`;
-  }
+  const forfeited = game.status === "forfeited";
+  const won = game.winner === "player";
+  let title = "Computer won";
+  if (forfeited) title = "Game forfeited";
+  else if (won) title = "You won";
+
+  const winPoints = won ? victoryBonus(game.difficulty) : 0;
+  const attackPoints = calculateScore(
+    game.playerAttacks,
+    game.difficulty,
+    false,
+  );
+  // Use the awarded score for older games played under different scoring rules.
+  const untriedSquarePoints = Math.max(
+    0,
+    game.pointsEarned - attackPoints - winPoints,
+  );
 
   return (
     <section
       aria-labelledby="result-heading"
-      className="space-y-4 rounded-lg border bg-sky-50 p-5"
+      className="bg-card space-y-4 rounded-lg border p-5"
     >
-      <div>
-        <h2 id="result-heading" className="text-2xl font-semibold">
-          {title}
-        </h2>
-        <p className="mt-1 text-sm text-slate-700">{description}</p>
-      </div>
-      <p className="text-xl font-semibold">
+      <h2 id="result-heading" className="text-2xl font-semibold">
+        {title}
+      </h2>
+      <p className="font-mono text-xl font-semibold">
         {game.pointsEarned > 0 ? "+" : ""}
         {game.pointsEarned} points
       </p>
-      <p className="text-sm text-slate-700">{pointsBreakdown}</p>
+      {!forfeited && (
+        <ul
+          className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-sm"
+          aria-label="Points breakdown"
+        >
+          <li>
+            {playerHits} {playerHits === 1 ? "hit" : "hits"} × {SCORING.hit}
+          </li>
+          <li>
+            {enemySunk} {enemySunk === 1 ? "sunk ship" : "sunk ships"} ×{" "}
+            {SCORING.sunk}
+          </li>
+          {winPoints > 0 && <li>{winPoints} for winning</li>}
+          {untriedSquarePoints > 0 && (
+            <li>{untriedSquarePoints} from untried squares</li>
+          )}
+        </ul>
+      )}
       <div className="flex flex-wrap gap-3">
         <Button disabled={disabled} onClick={onReplay}>
-          {replaying ? "Creating game…" : `Play again · ${game.difficulty}`}
+          {replaying ? "Creating game…" : `Play again (${game.difficulty})`}
         </Button>
         <Button asChild variant="outline">
           <Link href="/">Back to home</Link>
@@ -134,19 +142,19 @@ function RecentTurns({
       <h2 id="turn-history-heading" className="font-semibold">
         Recent turns
       </h2>
-      <ol className="divide-y rounded-md border">
+      <ol className="bg-card divide-y rounded-md border">
         {recentTurns.map(({ number, player, computer }) => (
           <li
             key={number}
             className="grid gap-1 px-4 py-3 text-sm sm:grid-cols-[5rem_1fr_1fr]"
           >
-            <span className="font-medium">Turn {number}</span>
-            <span>You: {attackDescription(player)}</span>
-            <span className="text-muted-foreground">
-              {computer
-                ? `Computer: ${attackDescription(computer)}`
-                : "No computer reply — your shot won the game."}
-            </span>
+            <span className="font-mono text-xs font-medium">Turn {number}</span>
+            <span>You {attackDescription(player)}</span>
+            {computer && (
+              <span className="text-muted-foreground">
+                Computer {attackDescription(computer)}
+              </span>
+            )}
           </li>
         ))}
       </ol>
@@ -173,19 +181,27 @@ export function Battle({
   const computerHits = hitCellKeys(computerAttacks);
   const latestPlayer = playerAttacks.at(-1);
   const latestComputer = computerAttacks.at(-1);
-  let instruction = "Your turn. Select an untried square in enemy waters.";
-  if (resolvingTurn)
-    instruction = "Resolving your shot and the computer's reply…";
+  let instruction = "Your turn. Choose a square in enemy waters.";
+  if (resolvingTurn) instruction = "Firing…";
   else if (forfeiting) instruction = "Ending the game…";
-  else if (finished) instruction = "Game over. Your result has been saved.";
-  else if (checkingState) instruction = "Checking the latest saved turn…";
+  else if (finished) instruction = "Game over.";
+  else if (checkingState) instruction = "Checking the latest turn…";
   else if (latestPlayer) {
-    const playerShot = `You fired at ${attackDescription(latestPlayer)}.`;
+    const playerShot = `You ${attackDescription(latestPlayer)}.`;
     const computerReply = latestComputer
-      ? `Computer fired at ${attackDescription(latestComputer)}. `
+      ? `Computer ${attackDescription(latestComputer)}. `
       : "";
     instruction = `${playerShot} ${computerReply}Your turn.`;
   }
+
+  const stats = [
+    { label: "Shots fired", value: playerAttacks.length },
+    { label: "Hits", value: playerHits },
+    {
+      label: "Enemy ships sunk",
+      value: `${enemySunk} / ${ShipTypeSchema.options.length}`,
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -199,48 +215,35 @@ export function Battle({
           enemySunk={enemySunk}
         />
       )}
-      <p
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="rounded-md border px-4 py-3 text-sm"
-      >
-        {instruction}
-      </p>
-      <dl className="grid grid-cols-3 gap-3 rounded-lg border p-4 text-center">
-        <div>
-          <dt className="text-muted-foreground text-xs sm:text-sm">
-            Shots fired
-          </dt>
-          <dd className="mt-1 text-xl font-semibold">{playerAttacks.length}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground text-xs sm:text-sm">Hits</dt>
-          <dd className="mt-1 text-xl font-semibold">{playerHits}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground text-xs sm:text-sm">
-            Enemy ships sunk
-          </dt>
-          <dd className="mt-1 text-xl font-semibold">{enemySunk} / 5</dd>
-        </div>
-      </dl>
+      <div className={cn("bg-card rounded-lg border", !finished && "divide-y")}>
+        <p
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className={finished ? "sr-only" : "px-4 py-3 text-sm"}
+        >
+          {instruction}
+        </p>
+        <dl className="grid grid-cols-3 divide-x text-center">
+          {stats.map(({ label, value }) => (
+            <div key={label} className="px-2 py-3 sm:p-4">
+              <dt className="text-muted-foreground text-xs sm:text-sm">
+                {label}
+              </dt>
+              <dd className="mt-1 font-mono text-xl font-semibold">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
       <div className="grid items-start gap-6 md:grid-cols-2">
         <section
           aria-labelledby="enemy-heading"
-          className="min-w-0 space-y-4 rounded-lg border p-3 sm:p-5"
+          className="bg-card min-w-0 space-y-4 rounded-lg border p-3 sm:p-5"
           aria-busy={resolvingTurn || checkingState}
         >
-          <div>
-            <h2 id="enemy-heading" className="font-semibold">
-              Enemy waters
-            </h2>
-            <p className="text-muted-foreground text-sm">
-              {finished
-                ? "Your recorded attacks."
-                : "Click a square to fire. Enemy ships stay hidden."}
-            </p>
-          </div>
+          <h2 id="enemy-heading" className="font-semibold">
+            Enemy waters
+          </h2>
           <FleetBoard
             ships={[]}
             label="Enemy waters"
@@ -259,26 +262,28 @@ export function Battle({
             className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs"
             aria-label="Attack markers"
           >
-            <li>× Hit</li>
-            <li>◆ Sinking shot</li>
-            <li>· Miss</li>
+            <li>
+              <span aria-hidden="true">×</span> Hit
+            </li>
+            <li>
+              <span aria-hidden="true">◆</span> Ship sunk
+            </li>
+            <li>
+              <span aria-hidden="true">·</span> Miss
+            </li>
+            <li className="flex items-center gap-1">
+              <span aria-hidden="true" className="border-ring size-2 border" />
+              Latest shot
+            </li>
           </ul>
-          <p className="text-muted-foreground text-xs">
-            The outlined square is the latest shot.
-          </p>
         </section>
         <section
           aria-labelledby="your-waters-heading"
-          className="min-w-0 space-y-4 rounded-lg border p-3 sm:p-5"
+          className="bg-card min-w-0 space-y-4 rounded-lg border p-3 sm:p-5"
         >
-          <div>
-            <h2 id="your-waters-heading" className="font-semibold">
-              Your waters
-            </h2>
-            <p className="text-muted-foreground text-sm">
-              Your fleet and the computer&apos;s attacks.
-            </p>
-          </div>
+          <h2 id="your-waters-heading" className="font-semibold">
+            Your waters
+          </h2>
           <FleetBoard
             ships={playerShips}
             label="Your waters"
@@ -294,11 +299,13 @@ export function Battle({
                 computerHits.has(cellKey(cell)),
               ).length;
               return (
-                <li key={ship.type}>
-                  {SHIP_NAMES[ship.type]}:{" "}
-                  {hits === cells.length
-                    ? "sunk"
-                    : `${cells.length - hits}/${cells.length} intact`}
+                <li key={ship.type} className="flex flex-wrap gap-x-2">
+                  <span>{SHIP_NAMES[ship.type]}</span>
+                  <span className="text-muted-foreground">
+                    {hits === cells.length
+                      ? "Sunk"
+                      : `${cells.length - hits}/${cells.length} intact`}
+                  </span>
                 </li>
               );
             })}

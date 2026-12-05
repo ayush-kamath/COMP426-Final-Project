@@ -6,11 +6,7 @@ import { FleetEditor } from "@/components/game/fleet-editor";
 import { ForfeitGame } from "@/components/game/forfeit-game";
 import { useCreateGame } from "@/components/game/use-create-game";
 import { RetryNotice } from "@/components/ui/retry-notice";
-import {
-  BOARD_SIZE,
-  type Cell,
-  type ShipPlacement,
-} from "@/server/models/game";
+import type { Cell, ShipPlacement } from "@/server/models/game";
 import { api, type RouterOutputs } from "@/utils/trpc/api";
 
 type GameSessionProps = {
@@ -105,7 +101,7 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
   }
 
   function forfeitGame(): void {
-    if (unfinished) {
+    if (fighting) {
       void runAction(() => forfeit.mutateAsync(input));
     }
   }
@@ -128,14 +124,9 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
           )}
           <p className="text-muted-foreground flex flex-wrap gap-x-3 font-mono text-xs uppercase">
             <span>{game.difficulty} opponent</span>
-            {!viewingHistory && (
-              <span>
-                {BOARD_SIZE} × {BOARD_SIZE}
-              </span>
-            )}
           </p>
         </div>
-        {unfinished && (
+        {fighting && (
           <ForfeitGame
             confirming={confirmingForfeit}
             disabled={disabled}

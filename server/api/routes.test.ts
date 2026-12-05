@@ -565,9 +565,30 @@ test("additional player guesses reduce the persisted winning score and lifetime 
   assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 885);
 });
 
-test("setup forfeits are idempotent, award zero points, and preserve lifetime totals", async () => {
+test("games in setup cannot be forfeited until the fleet is confirmed", async () => {
   await db.update(users).set({ totalScore: 6 }).where(eq(users.id, aliceId));
   const { gameId } = await alice.games.createGame({ difficulty: "easy" });
+  await assert.rejects(
+    alice.games.forfeitGame({ gameId }),
+    trpcError("CONFLICT"),
+  );
+  const [game] = await db.select().from(games).where(eq(games.id, gameId));
+  assert.equal(game.status, "setup");
+  assert.equal(game.winner, null);
+  assert.equal(game.finishedAt, null);
+  assert.equal(game.score, 0);
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 6);
+  assert.equal(
+    (await alice.profiles.getAuthedUserProfile()).totalGamesPlayed,
+    0,
+  );
+  await alice.games.setShips({ gameId, ships: playerFleet });
+  assert.equal((await alice.games.forfeitGame({ gameId })).status, "forfeited");
+});
+
+test("active forfeits are idempotent, award zero points, and preserve lifetime totals", async () => {
+  await db.update(users).set({ totalScore: 6 }).where(eq(users.id, aliceId));
+  const gameId = await startGame("easy");
   const results = await Promise.all([
     alice.games.forfeitGame({ gameId }),
     alice.games.forfeitGame({ gameId }),
@@ -594,6 +615,7 @@ test("game history includes unfinished and past games with player-only guess cou
   await alice.games.setAttack({ gameId: activeId, row: 0, col: 0 });
   const setup = await alice.games.createGame({ difficulty: "easy" });
   const forfeited = await alice.games.createGame({ difficulty: "hard" });
+  await alice.games.setShips({ gameId: forfeited.gameId, ships: playerFleet });
   await alice.games.forfeitGame({ gameId: forfeited.gameId });
   const [completed] = await db
     .insert(games)
@@ -635,11 +657,11 @@ test("game history includes unfinished and past games with player-only guess cou
 
 test("simultaneous forfeits in different games award zero points", async () => {
   await db.update(users).set({ totalScore: 15 }).where(eq(users.id, aliceId));
-  const first = await alice.games.createGame({ difficulty: "easy" });
-  const second = await alice.games.createGame({ difficulty: "hard" });
+  const firstId = await startGame("easy");
+  const secondId = await startGame("hard");
   const results = await Promise.all([
-    alice.games.forfeitGame({ gameId: first.gameId }),
-    alice.games.forfeitGame({ gameId: second.gameId }),
+    alice.games.forfeitGame({ gameId: firstId }),
+    alice.games.forfeitGame({ gameId: secondId }),
   ]);
   assert.equal(
     results.reduce((total, result) => total + result.pointsEarned, 0),

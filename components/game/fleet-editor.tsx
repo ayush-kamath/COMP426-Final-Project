@@ -117,7 +117,7 @@ export function FleetEditor({
   }
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+    <div className="grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)]">
       <section
         aria-labelledby="fleet-heading"
         className="bg-card space-y-4 rounded-lg border p-3 sm:p-5"
@@ -164,10 +164,11 @@ export function FleetEditor({
             );
           })}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-[1.35fr_1fr] gap-2">
           <Button
             type="button"
             variant="outline"
+            className="min-w-0 px-3 sm:px-3"
             disabled={isSaving}
             onClick={randomizeFleet}
           >
@@ -176,6 +177,7 @@ export function FleetEditor({
           <Button
             type="button"
             variant="outline"
+            className="min-w-0 px-3 sm:px-3"
             disabled={isSaving || ships.length === 0}
             onClick={resetFleet}
           >

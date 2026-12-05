@@ -312,6 +312,11 @@ export const gamesRouter = createTRPCRouter({
     .mutation(({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
         const game = await ownedGame(tx, ctx.subject.id, input.gameId, true);
+        if (game.status === "setup")
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "Confirm your fleet and start the game before forfeiting.",
+          });
         if (game.status === "completed")
           throw new TRPCError({
             code: "CONFLICT",

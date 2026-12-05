@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { FleetBoard } from "@/components/game/fleet-board";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,7 +25,6 @@ type BattleProps = {
   forfeiting: boolean;
   replaying: boolean;
   onAttack: (cell: Cell) => void;
-  onForfeit: () => void;
   onReplay: () => void;
 };
 
@@ -55,7 +54,7 @@ function BattleResult({
   if (game.status === "forfeited") {
     title = "Game forfeited";
     description = "You conceded this game to the computer.";
-    pointsBreakdown = `Forfeiting deducts up to ${SCORING.forfeit} points from your total, which cannot fall below zero. Points from this game's attacks are not added.`;
+    pointsBreakdown = "Forfeited games award 0 points.";
   } else {
     if (game.winner === "player") {
       title = "You won!";
@@ -151,10 +150,8 @@ export function Battle({
   forfeiting,
   replaying,
   onAttack,
-  onForfeit,
   onReplay,
 }: BattleProps): ReactElement {
-  const [confirmingForfeit, setConfirmingForfeit] = useState(false);
   const { status, playerAttacks, computerAttacks, playerShips } = game;
   const finished = status === "completed" || status === "forfeited";
   const playerHits = playerAttacks.filter(
@@ -241,7 +238,7 @@ export function Battle({
                 ? undefined
                 : {
                     mode: "attack",
-                    disabled: disabled || confirmingForfeit,
+                    disabled,
                     onSelect: onAttack,
                   }
             }
@@ -300,42 +297,6 @@ export function Battle({
         playerAttacks={playerAttacks}
         computerAttacks={computerAttacks}
       />
-      {!finished && (
-        <section className="space-y-3 border-t pt-4" aria-label="Forfeit game">
-          {confirmingForfeit ? (
-            <>
-              <p className="text-sm">
-                Forfeit this game? You will lose up to {SCORING.forfeit} points.
-                You can also return home and resume later.
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  variant="destructive"
-                  disabled={disabled}
-                  onClick={onForfeit}
-                >
-                  {forfeiting ? "Forfeiting…" : "Confirm forfeit"}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={disabled}
-                  onClick={() => setConfirmingForfeit(false)}
-                >
-                  Keep playing
-                </Button>
-              </div>
-            </>
-          ) : (
-            <Button
-              variant="outline"
-              disabled={disabled}
-              onClick={() => setConfirmingForfeit(true)}
-            >
-              Forfeit game
-            </Button>
-          )}
-        </section>
-      )}
     </div>
   );
 }

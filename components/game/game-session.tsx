@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
 import { Battle } from "@/components/game/battle";
 import { FleetEditor } from "@/components/game/fleet-editor";
+import { ForfeitGame } from "@/components/game/forfeit-game";
 import { useCreateGame } from "@/components/game/use-create-game";
 import { Button } from "@/components/ui/button";
 import type { Cell, ShipPlacement } from "@/server/models/game";
@@ -15,6 +16,7 @@ type GameSessionProps = {
 export function GameSession({ initialGame }: GameSessionProps): ReactElement {
   const utils = api.useUtils();
   const actionInFlight = useRef(false);
+  const [confirmingForfeit, setConfirmingForfeit] = useState(false);
   const input = { gameId: initialGame.gameId };
   const {
     data: game,
@@ -43,12 +45,17 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
   };
   const save = api.games.setShips.useMutation(mutationOptions);
   const attack = api.games.setAttack.useMutation(mutationOptions);
-  const forfeit = api.games.forfeitGame.useMutation(mutationOptions);
+  const forfeit = api.games.forfeitGame.useMutation({
+    ...mutationOptions,
+    onSuccess: () => setConfirmingForfeit(false),
+  });
   const { mutation: replay, isCreating: replaying } = useCreateGame();
   const settingUp = game.status === "setup";
+  const unfinished = settingUp || game.status === "active";
   const busy =
     save.isPending || attack.isPending || forfeit.isPending || replaying;
   const disabled = busy || isError || isFetching;
+  const gameplayDisabled = disabled || (unfinished && confirmingForfeit);
   const battleError = attack.error ?? forfeit.error;
 
   async function runAction(action: () => Promise<unknown>): Promise<void> {
@@ -68,7 +75,7 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
   }
 
   function confirmFleet(ships: ShipPlacement[]): void {
-    if (settingUp) {
+    if (settingUp && !confirmingForfeit) {
       void runAction(() => save.mutateAsync({ ...input, ships }));
     }
   }
@@ -76,6 +83,7 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
   function attackCell(cell: Cell): void {
     if (
       game.status !== "active" ||
+      confirmingForfeit ||
       game.playerAttacks.some(
         (previous) => previous.row === cell.row && previous.col === cell.col,
       )
@@ -85,7 +93,7 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
   }
 
   function forfeitGame(): void {
-    if (game.status === "active") {
+    if (game.status === "setup" || game.status === "active") {
       void runAction(() => forfeit.mutateAsync(input));
     }
   }
@@ -137,24 +145,32 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
           again.
         </p>
       )}
+      {unfinished && (
+        <ForfeitGame
+          confirming={confirmingForfeit}
+          disabled={disabled}
+          pending={forfeit.isPending}
+          onConfirmationChange={setConfirmingForfeit}
+          onConfirm={forfeitGame}
+        />
+      )}
       {settingUp ? (
         <FleetEditor
           initialShips={game.playerShips}
           isSaving={save.isPending}
-          confirmationDisabled={disabled}
+          confirmationDisabled={gameplayDisabled}
           saveError={save.error?.message}
           onConfirm={confirmFleet}
         />
       ) : (
         <Battle
           game={game}
-          disabled={disabled}
+          disabled={gameplayDisabled}
           checkingState={isFetching}
           resolvingTurn={attack.isPending}
           forfeiting={forfeit.isPending}
           replaying={replaying}
           onAttack={attackCell}
-          onForfeit={forfeitGame}
           onReplay={playAgain}
         />
       )}

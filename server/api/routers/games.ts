@@ -13,7 +13,6 @@ import {
   generateFleet,
   placementError,
   resolveAttack,
-  SCORING,
   sunkShips,
 } from "@/server/game/rules";
 import {
@@ -290,7 +289,7 @@ export const gamesRouter = createTRPCRouter({
       SuccessSchema.extend({
         status: z.literal("forfeited"),
         winner: z.literal("computer"),
-        pointsEarned: z.number().int().min(-SCORING.forfeit).max(0),
+        pointsEarned: z.number().int().nonpositive(),
       }),
     )
     .mutation(({ ctx, input }) =>
@@ -309,24 +308,12 @@ export const gamesRouter = createTRPCRouter({
             pointsEarned: game.score,
           };
 
-        // Lock the profile as well, so simultaneous games share the same score floor.
-        const [profile] = await tx
-          .select({ totalScore: users.totalScore })
-          .from(users)
-          .where(eq(users.id, ctx.subject.id))
-          .for("update");
-        const totalScore = Math.max(0, profile.totalScore - SCORING.forfeit);
-        const pointsEarned = totalScore - profile.totalScore;
-        await tx
-          .update(users)
-          .set({ totalScore })
-          .where(eq(users.id, ctx.subject.id));
         await tx
           .update(games)
           .set({
             status: "forfeited",
             winner: "computer",
-            score: pointsEarned,
+            score: 0,
             finishedAt: new Date(),
           })
           .where(eq(games.id, game.id));
@@ -334,7 +321,7 @@ export const gamesRouter = createTRPCRouter({
           success: true as const,
           status: "forfeited" as const,
           winner: "computer" as const,
-          pointsEarned,
+          pointsEarned: 0,
         };
       }),
     ),

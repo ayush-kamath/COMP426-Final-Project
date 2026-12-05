@@ -14,7 +14,6 @@ export const SCORING = {
   sunk: 25,
   easyWin: 100,
   hardWin: 200,
-  forfeit: 10,
 } as const;
 
 export function cellKey(cell: Cell): string {

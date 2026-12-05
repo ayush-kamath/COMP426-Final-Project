@@ -538,27 +538,31 @@ test("a computer win completes the game and blocks additional turns", async () =
   );
 });
 
-test("forfeits are idempotent and record the actual deduction at the score floor", async () => {
+test("setup forfeits are idempotent, award zero points, and preserve lifetime totals", async () => {
   await db.update(users).set({ totalScore: 6 }).where(eq(users.id, aliceId));
   const { gameId } = await alice.games.createGame({ difficulty: "easy" });
   const results = await Promise.all([
     alice.games.forfeitGame({ gameId }),
     alice.games.forfeitGame({ gameId }),
   ]);
-  for (const result of results) assert.equal(result.pointsEarned, -6);
-  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 0);
+  for (const result of results) {
+    assert.equal(result.pointsEarned, 0);
+    assert.equal(result.status, "forfeited");
+    assert.equal(result.winner, "computer");
+  }
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 6);
   assert.equal(
     (await alice.profiles.getAuthedUserProfile()).totalGamesPlayed,
     1,
   );
-  assert.equal((await alice.games.getGame({ gameId })).pointsEarned, -6);
+  assert.equal((await alice.games.getGame({ gameId })).pointsEarned, 0);
   await assert.rejects(
     alice.games.setShips({ gameId, ships: playerFleet }),
     trpcError("CONFLICT"),
   );
 });
 
-test("simultaneous forfeits in different games cannot overdraw a profile", async () => {
+test("simultaneous forfeits in different games award zero points", async () => {
   await db.update(users).set({ totalScore: 15 }).where(eq(users.id, aliceId));
   const first = await alice.games.createGame({ difficulty: "easy" });
   const second = await alice.games.createGame({ difficulty: "hard" });
@@ -568,7 +572,62 @@ test("simultaneous forfeits in different games cannot overdraw a profile", async
   ]);
   assert.equal(
     results.reduce((total, result) => total + result.pointsEarned, 0),
-    -15,
+    0,
+  );
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 15);
+});
+
+test("active forfeits discard hit points, persist the forfeited result, and block further play", async () => {
+  const gameId = await startGame();
+  await db.update(users).set({ totalScore: 100 }).where(eq(users.id, aliceId));
+  const cell = shipCells(computerFleet[0])[0];
+  const turn = await alice.games.setAttack({ gameId, ...cell });
+  assert.equal(turn.playerAttack.result, "hit");
+  const result = await alice.games.forfeitGame({ gameId });
+  assert.deepEqual(result, {
+    success: true,
+    status: "forfeited",
+    winner: "computer",
+    pointsEarned: 0,
+  });
+  const state = await alice.games.getGame({ gameId });
+  assert.equal(state.status, "forfeited");
+  assert.equal(state.pointsEarned, 0);
+  assert.equal(state.playerAttacks.length, 1);
+  const [saved] = await db.select().from(games).where(eq(games.id, gameId));
+  assert.ok(saved.finishedAt instanceof Date);
+  assert.equal((await alice.games.getGames()).games[0].status, "forfeited");
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 100);
+  assert.equal(
+    (await guest.leaderboard.getLeaderboard()).players[0].totalPoints,
+    100,
+  );
+  assert.equal((await alice.games.forfeitGame({ gameId })).pointsEarned, 0);
+  await assert.rejects(
+    alice.games.setAttack({ gameId, row: 0, col: 0 }),
+    trpcError("CONFLICT"),
+  );
+  await assert.rejects(
+    alice.games.setShips({ gameId, ships: playerFleet }),
+    trpcError("CONFLICT"),
+  );
+});
+
+test("retrying a historical forfeit preserves its recorded deduction", async () => {
+  const [legacy] = await db
+    .insert(games)
+    .values({
+      userId: aliceId,
+      difficulty: "easy",
+      status: "forfeited",
+      winner: "computer",
+      score: -6,
+      finishedAt: new Date(),
+    })
+    .returning();
+  assert.equal(
+    (await alice.games.forfeitGame({ gameId: legacy.id })).pointsEarned,
+    -6,
   );
   assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 0);
 });

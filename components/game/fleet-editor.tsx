@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactElement } from "react";
+import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { FleetBoard } from "@/components/game/fleet-board";
 import { Button } from "@/components/ui/button";
 import {
@@ -104,12 +104,51 @@ export function FleetEditor({
     setAnnouncement("Fleet cleared.");
   }
 
-  function rotateShip(): void {
+  const rotateShip = useCallback((): void => {
     setOrientation((current) =>
       current === "horizontal" ? "vertical" : "horizontal",
     );
     setError(null);
-  }
+  }, []);
+
+  useEffect(() => {
+    function handleSpace(event: KeyboardEvent): void {
+      if (
+        event.code !== "Space" ||
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        isSaving ||
+        !selected
+      )
+        return;
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        if (
+          target.isContentEditable ||
+          target.closest("input, textarea, select")
+        )
+          return;
+        const control = target.closest(
+          "button, a, [role='button'], [role='link']",
+        );
+        if (
+          control &&
+          !control.matches(
+            "[data-cell], [data-ship-choice][aria-pressed='true']",
+          )
+        )
+          return;
+      }
+      // Space rotates instead of scrolling or activating a placement cell.
+      event.preventDefault();
+      if (!event.repeat) rotateShip();
+    }
+    window.addEventListener("keydown", handleSpace);
+    return () => window.removeEventListener("keydown", handleSpace);
+  }, [isSaving, selected, rotateShip]);
 
   function confirmFleet(): void {
     setError(null);
@@ -138,6 +177,7 @@ export function FleetEditor({
               <button
                 key={type}
                 type="button"
+                data-ship-choice
                 aria-pressed={selected === type}
                 disabled={isSaving}
                 onClick={() => selectShip(type)}
@@ -196,21 +236,19 @@ export function FleetEditor({
               Your waters
             </h2>
             {selected && (
-              <p className="text-muted-foreground flex flex-wrap gap-x-3 text-sm">
+              <p
+                className="text-muted-foreground flex flex-wrap gap-x-3 text-sm"
+                aria-live="polite"
+                aria-atomic="true"
+              >
                 <span>{SHIP_NAMES[selected]}</span>
                 <span className="capitalize">{orientation}</span>
               </p>
             )}
+            <p className="text-muted-foreground text-sm">
+              Press Space to rotate the selected ship.
+            </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isSaving || !selected}
-            onClick={rotateShip}
-          >
-            Rotate ship
-          </Button>
         </div>
         <FleetBoard
           ships={ships}

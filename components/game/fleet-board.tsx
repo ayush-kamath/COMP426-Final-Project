@@ -69,7 +69,7 @@ export function FleetBoard({
   let instructions = "";
   if (placement) {
     instructions =
-      "Move with the arrow keys. Press Enter or Space to place the ship.";
+      "Move with the arrow keys. Press Space to rotate and Enter to place the ship.";
   } else if (targeting) {
     instructions = "Move with the arrow keys. Press Enter or Space to fire.";
   }

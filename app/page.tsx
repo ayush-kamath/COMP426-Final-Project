@@ -16,6 +16,9 @@ export default async function HomePage(): Promise<ReactElement> {
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:space-y-10 sm:px-6">
       <nav className="flex flex-wrap items-start justify-end gap-2">
         <Button asChild variant="ghost">
+          <Link href="/manual">Game manual</Link>
+        </Button>
+        <Button asChild variant="ghost">
           <Link href="/leaderboard">Leaderboard</Link>
         </Button>
         <Button asChild variant="ghost">

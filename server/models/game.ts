@@ -61,6 +61,11 @@ export const GameSummarySchema = z.object({
   winner: OwnerSchema.nullable(),
   pointsEarned: z.number().int(),
 });
+export const GameHistorySchema = GameSummarySchema.extend({
+  createdAt: z.date(),
+  finishedAt: z.date().nullable(),
+  totalGuesses: z.number().int().nonnegative(),
+});
 export const GameStateSchema = GameSummarySchema.extend({
   playerShips: z.array(ShipPlacementSchema),
   playerAttacks: z.array(AttackSchema),

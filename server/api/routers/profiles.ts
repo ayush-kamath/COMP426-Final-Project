@@ -99,7 +99,7 @@ export const profilesRouter = createTRPCRouter({
       if (input.friendId === userId) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "You cannot add yourself as a friend.",
+          message: "You cannot follow yourself.",
         });
       }
       const profiles = await ctx.db
@@ -109,7 +109,7 @@ export const profilesRouter = createTRPCRouter({
       if (profiles.length !== 2) {
         throw new TRPCError({
           code: "NOT_FOUND",
-          message: "Both users must have profiles before adding a friend.",
+          message: "Both users must have profiles before following a player.",
         });
       }
       await ctx.db

@@ -14,6 +14,7 @@ export const SCORING = {
   sunk: 25,
   easyWin: 100,
   hardWin: 200,
+  efficiencyPerUntriedCell: 5,
 } as const;
 
 export function cellKey(cell: Cell): string {
@@ -183,5 +184,7 @@ export function calculateScore(
   if (!won) return attackPoints;
 
   const winBonus = difficulty === "hard" ? SCORING.hardWin : SCORING.easyWin;
-  return attackPoints + winBonus;
+  const untriedCells = Math.max(0, BOARD_SIZE * BOARD_SIZE - attacks.length);
+  const efficiencyBonus = untriedCells * SCORING.efficiencyPerUntriedCell;
+  return attackPoints + winBonus + efficiencyBonus;
 }

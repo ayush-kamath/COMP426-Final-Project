@@ -144,3 +144,29 @@ test("both strategies can exhaust the board without repeating a cell", () => {
     assert.equal(calculateScore(attacks, difficulty, false), 275);
   }
 });
+
+test("winning efficiency bonuses decrease by five points per additional player guess", () => {
+  const fleet = generateFleet(() => 0);
+  const hits: Attack[] = [];
+  for (const cell of fleet.flatMap(shipCells))
+    hits.push(resolveAttack(fleet, hits, cell));
+  const occupied = new Set(hits.map(cellKey));
+  const misses: Attack[] = [];
+  for (let row = 0; row < 10; row++) {
+    for (let col = 0; col < 10; col++) {
+      if (!occupied.has(cellKey({ row, col })))
+        misses.push({ row, col, result: "miss", sunk: false });
+    }
+  }
+  for (const difficulty of ["easy", "hard"] as const) {
+    const base = difficulty === "easy" ? 375 : 475;
+    for (let extraGuesses = 0; extraGuesses <= misses.length; extraGuesses++) {
+      const attacks = [...misses.slice(0, extraGuesses), ...hits];
+      assert.equal(
+        calculateScore(attacks, difficulty, true),
+        base + 5 * (100 - attacks.length),
+      );
+      assert.equal(calculateScore(attacks, difficulty, false), 275);
+    }
+  }
+});

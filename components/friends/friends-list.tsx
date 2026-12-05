@@ -30,7 +30,7 @@ export function FriendsList({ viewerId }: FriendsListProps): ReactElement {
         role="status"
         className="text-muted-foreground rounded-lg border p-4 text-sm"
       >
-        Loading friends…
+        Loading following list…
       </p>
     );
   }
@@ -38,14 +38,14 @@ export function FriendsList({ viewerId }: FriendsListProps): ReactElement {
   return (
     <div className="space-y-4">
       <p role="status" className="sr-only">
-        {remove.isSuccess ? "Friend removed." : ""}
+        {remove.isSuccess ? "Player unfollowed." : ""}
       </p>
       {friendsQuery.isError && (
         <RetryNotice
           message={
             friends.length
-              ? "Could not refresh friends. Showing the last loaded list."
-              : "Could not load your friends."
+              ? "Could not refresh your following list. Showing the last loaded list."
+              : "Could not load your following list."
           }
           isRetrying={friendsQuery.isFetching}
           onRetry={() => void friendsQuery.refetch()}
@@ -53,11 +53,14 @@ export function FriendsList({ viewerId }: FriendsListProps): ReactElement {
       )}
       {removeFailed && (
         <p role="alert" className="text-destructive text-sm">
-          Could not remove this friend. Please try again.
+          Could not unfollow this player. Please try again.
         </p>
       )}
       {friends.length > 0 && (
-        <ul aria-label="Your friends" className="divide-y rounded-lg border">
+        <ul
+          aria-label="Your following list"
+          className="divide-y rounded-lg border"
+        >
           {friends.map((friend) => (
             <li
               key={friend.id}
@@ -73,13 +76,13 @@ export function FriendsList({ viewerId }: FriendsListProps): ReactElement {
                 type="button"
                 variant="outline"
                 size="sm"
-                aria-label={`Remove ${friend.username}`}
+                aria-label={`Unfollow ${friend.username}`}
                 disabled={removeDisabled}
                 onClick={() => remove.mutate({ viewerId, friendId: friend.id })}
               >
                 {remove.isPending && removalTarget === friend.id
-                  ? "Removing…"
-                  : "Remove"}
+                  ? "Unfollowing…"
+                  : "Unfollow"}
               </Button>
             </li>
           ))}
@@ -88,8 +91,8 @@ export function FriendsList({ viewerId }: FriendsListProps): ReactElement {
       {friends.length === 0 && !friendsQuery.isError && (
         <div className="space-y-3 rounded-lg border p-4">
           <p className="text-muted-foreground text-sm">
-            No friends yet. Add players from the leaderboard to see their scores
-            here.
+            Your following list is empty. Follow players from the leaderboard to
+            see their scores here.
           </p>
           <Button asChild size="sm">
             <Link href="/leaderboard">Find players</Link>

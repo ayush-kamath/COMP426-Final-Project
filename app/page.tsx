@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import type { ReactElement } from "react";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { NewGame } from "@/components/game/new-game";
+import { GameHistory } from "@/components/game/game-history";
 import { PlayerSummary } from "@/components/profile/player-summary";
 import { Button } from "@/components/ui/button";
 import { getCurrentProfile } from "@/server/auth/session";
@@ -20,13 +21,14 @@ export default async function HomePage(): Promise<ReactElement> {
             <Link href="/leaderboard">Leaderboard</Link>
           </Button>
           <Button asChild variant="outline">
-            <Link href="/friends">Friends</Link>
+            <Link href="/friends">Following list</Link>
           </Button>
           <LogoutButton />
         </div>
       </header>
       <PlayerSummary initialProfile={profile} />
       <NewGame />
+      <GameHistory key={profile.id} viewerId={profile.id} />
     </main>
   );
 }

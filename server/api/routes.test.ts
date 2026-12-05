@@ -527,12 +527,21 @@ test("turns report misses, hits, and sinking, and survive a new caller", async (
   assert.equal((await resumed.games.getGames()).games[0].gameId, gameId);
 });
 
-test("hard mode recovers its adjacent target from persisted moves", async () => {
+test("hard mode extends a line of hits from persisted moves", async () => {
   const gameId = await startGame();
-  await seedTurns(gameId, [{ row: 0, col: 0 }], [{ row: 0, col: 0 }]);
-  const turn = await alice.games.setAttack({ gameId, row: 0, col: 1 });
-  assert.ok(turn.computerAttack);
-  assert.equal(turn.computerAttack.row + turn.computerAttack.col, 1);
+  const firstTwoCells = [
+    { row: 0, col: 0 },
+    { row: 0, col: 1 },
+  ];
+  await seedTurns(gameId, firstTwoCells, firstTwoCells);
+  const resumed = createCaller({ subject: { id: aliceId }, db: database });
+  const turn = await resumed.games.setAttack({ gameId, row: 0, col: 2 });
+  assert.deepEqual(turn.computerAttack, {
+    row: 0,
+    col: 2,
+    result: "hit",
+    sunk: false,
+  });
 });
 
 test("concurrent duplicate attacks produce exactly one computer reply", async () => {

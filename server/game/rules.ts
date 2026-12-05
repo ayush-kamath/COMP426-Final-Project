@@ -136,6 +136,13 @@ export function resolveAttack(
   return attack;
 }
 
+const ORTHOGONAL_OFFSETS = [
+  { row: -1, col: 0 },
+  { row: 1, col: 0 },
+  { row: 0, col: -1 },
+  { row: 0, col: 1 },
+];
+
 export function chooseComputerAttack(
   difficulty: Difficulty,
   attacks: Attack[],
@@ -146,21 +153,30 @@ export function chooseComputerAttack(
   if (difficulty === "hard") {
     // Only revealed sunk ships are supplied here. Unrevealed ship positions never guide targeting.
     const sunkCells = new Set(knownSunkShips.flatMap(shipCells).map(cellKey));
-    const targets = new Map<string, Cell>();
-    for (const hit of attacks) {
-      if (hit.result !== "hit" || sunkCells.has(cellKey(hit))) continue;
-
-      const neighbors = [
-        { row: hit.row - 1, col: hit.col },
-        { row: hit.row + 1, col: hit.col },
-        { row: hit.row, col: hit.col - 1 },
-        { row: hit.row, col: hit.col + 1 },
-      ];
-      for (const cell of neighbors) {
+    const unresolvedHits = attacks.filter(
+      (attack) => attack.result === "hit" && !sunkCells.has(cellKey(attack)),
+    );
+    const unresolvedHitKeys = new Set(unresolvedHits.map(cellKey));
+    const lineEnds = new Map<string, Cell>();
+    const otherNeighbors = new Map<string, Cell>();
+    for (const hit of unresolvedHits) {
+      for (const offset of ORTHOGONAL_OFFSETS) {
+        const cell = { row: hit.row + offset.row, col: hit.col + offset.col };
         const key = cellKey(cell);
-        if (inBounds(cell) && !tried.has(key)) targets.set(key, cell);
+        if (!inBounds(cell) || tried.has(key)) continue;
+
+        const opposite = {
+          row: hit.row - offset.row,
+          col: hit.col - offset.col,
+        };
+        const targets = unresolvedHitKeys.has(cellKey(opposite))
+          ? lineEnds
+          : otherNeighbors;
+        targets.set(key, cell);
       }
     }
+    // Touching ships can create a line of hits, so keep the other neighbors as a fallback.
+    const targets = lineEnds.size > 0 ? lineEnds : otherNeighbors;
     if (targets.size > 0) return randomChoice([...targets.values()], random);
   }
 

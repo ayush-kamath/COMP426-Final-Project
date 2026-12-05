@@ -97,6 +97,72 @@ test("hard mode keeps unresolved targets after a miss and respects board edges",
   assert.deepEqual(chooseComputerAttack("hard", attacks), { row: 0, col: 1 });
 });
 
+test("hard mode prefers both ends of horizontal and vertical hit lines", () => {
+  const lines = [
+    {
+      hits: [
+        { row: 4, col: 4 },
+        { row: 4, col: 5 },
+      ],
+      ends: [
+        { row: 4, col: 3 },
+        { row: 4, col: 6 },
+      ],
+    },
+    {
+      hits: [
+        { row: 4, col: 4 },
+        { row: 5, col: 4 },
+      ],
+      ends: [
+        { row: 3, col: 4 },
+        { row: 6, col: 4 },
+      ],
+    },
+  ];
+  for (const { hits, ends } of lines) {
+    const attacks = hits.map((cell): Attack => ({
+      ...cell,
+      result: "hit",
+      sunk: false,
+    }));
+    assert.deepEqual(
+      chooseComputerAttack("hard", attacks, [], () => 0),
+      ends[0],
+    );
+    assert.deepEqual(
+      chooseComputerAttack("hard", attacks, [], () => 0.99),
+      ends[1],
+    );
+  }
+});
+
+test("hard mode returns to side neighbors when hits belong to touching ships", () => {
+  const fleet: ShipPlacement[] = [
+    { type: "destroyer", row: 0, col: 0, orientation: "vertical" },
+    { type: "cruiser", row: 0, col: 1, orientation: "vertical" },
+  ];
+  const attacks: Attack[] = [];
+  for (const col of [0, 1, 2]) {
+    attacks.push(resolveAttack(fleet, attacks, { row: 0, col }));
+  }
+
+  assert.deepEqual(
+    chooseComputerAttack("hard", attacks, [], () => 0),
+    {
+      row: 1,
+      col: 0,
+    },
+  );
+  assert.deepEqual(
+    chooseComputerAttack("hard", attacks, [], () => 0.99),
+    {
+      row: 1,
+      col: 1,
+    },
+  );
+});
+
 test("sunk ships stop attracting attacks while other unresolved hits remain targets", () => {
   const destroyer: ShipPlacement = {
     type: "destroyer",
@@ -112,10 +178,10 @@ test("sunk ships stop attracting attacks while other unresolved hits remain targ
     chooseComputerAttack("hard", attacks, [destroyer], () => 0),
     { row: 0, col: 2 },
   );
-  attacks.push({ row: 5, col: 5, result: "hit", sunk: false });
+  attacks.push({ row: 0, col: 2, result: "hit", sunk: false });
   assert.deepEqual(
     chooseComputerAttack("hard", attacks, [destroyer], () => 0),
-    { row: 4, col: 5 },
+    { row: 1, col: 2 },
   );
 });
 

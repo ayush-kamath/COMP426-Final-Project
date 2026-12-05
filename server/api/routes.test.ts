@@ -252,16 +252,14 @@ test("profile settings update the public display name and reject stale avatar ed
     avatarUrl: replacement,
     totalPoints: 0,
   });
-  assert.equal(
-    (await bob.profiles.getFriends()).friends[0].username,
-    "Captain",
+  const [followed] = (await bob.profiles.getFriends()).friends;
+  assert.equal(followed.username, "Captain");
+  assert.equal(followed.avatarUrl, replacement);
+  const ranked = (await guest.leaderboard.getLeaderboard()).players.find(
+    ({ userId }) => userId === aliceId,
   );
-  assert.equal(
-    (await guest.leaderboard.getLeaderboard()).players.find(
-      ({ userId }) => userId === aliceId,
-    )?.username,
-    "Captain",
-  );
+  assert.equal(ranked?.username, "Captain");
+  assert.equal(ranked?.avatarUrl, replacement);
 
   const nameOnly = await alice.profiles.updateProfile({
     viewerId: aliceId,
@@ -275,6 +273,11 @@ test("profile settings update the public display name and reject stale avatar ed
   assert.equal(removal.profile.username, "Skipper");
   assert.equal(removal.profile.avatarUrl, null);
   assert.equal(removal.replacedAvatarUrl, replacement);
+  const rankedAfterRemoval = (
+    await guest.leaderboard.getLeaderboard()
+  ).players.find(({ userId }) => userId === aliceId);
+  assert.equal(rankedAfterRemoval?.avatarUrl, null);
+  assert.equal((await bob.profiles.getFriends()).friends[0].avatarUrl, null);
 });
 
 test("signup metadata initializes a missing profile using the authenticated caller", async () => {
@@ -319,7 +322,7 @@ test("friend lists are directional and duplicate additions/removals are safe", a
     alice.profiles.addFriend({ friendId: bobId }),
   ]);
   assert.deepEqual((await alice.profiles.getFriends()).friends, [
-    { id: bobId, username: "Bob", totalPoints: 0 },
+    { id: bobId, username: "Bob", avatarUrl: null, totalPoints: 0 },
   ]);
   assert.deepEqual((await bob.profiles.getFriends()).friends, []);
   await assert.rejects(

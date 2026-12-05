@@ -2,6 +2,7 @@
 
 import type { ReactElement } from "react";
 import { useFriends } from "@/components/friends/use-friends";
+import { PlayerAvatar } from "@/components/profile/player-avatar";
 import { Button } from "@/components/ui/button";
 import { RetryNotice } from "@/components/ui/retry-notice";
 import { api, type RouterOutputs } from "@/utils/trpc/api";
@@ -136,7 +137,14 @@ export function LeaderboardTable({
                     className="px-3 py-3 font-medium wrap-anywhere sm:px-4"
                   >
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span>{player.username}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <PlayerAvatar
+                          username={player.username}
+                          url={player.avatarUrl}
+                          className="size-8 text-xs"
+                        />
+                        <span>{player.username}</span>
+                      </span>
                       {renderFriendAction(player)}
                     </div>
                   </th>

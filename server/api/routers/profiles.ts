@@ -122,21 +122,11 @@ export const profilesRouter = createTRPCRouter({
 
   getFriends: protectedDatabaseProcedure
     .input(FriendViewerSchema.optional())
-    .output(
-      z.object({
-        friends: z.array(
-          ProfileSchema.pick({ id: true, username: true, totalPoints: true }),
-        ),
-      }),
-    )
+    .output(z.object({ friends: z.array(ProfileSchema) }))
     .query(async ({ ctx, input }) => {
       assertProfileViewer(ctx.subject.id, input?.viewerId);
       const friendProfiles = await ctx.db
-        .select({
-          id: users.id,
-          username: users.username,
-          totalPoints: users.totalScore,
-        })
+        .select(publicProfileColumns)
         .from(friends)
         .innerJoin(users, eq(friends.friendId, users.id))
         .where(eq(friends.userId, ctx.subject.id))

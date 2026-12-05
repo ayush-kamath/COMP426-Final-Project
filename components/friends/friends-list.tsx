@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactElement } from "react";
 import { useFriends } from "@/components/friends/use-friends";
+import { PlayerAvatar } from "@/components/profile/player-avatar";
 import { Button } from "@/components/ui/button";
 import { RetryNotice } from "@/components/ui/retry-notice";
 import { api } from "@/utils/trpc/api";
@@ -67,11 +68,18 @@ export function FriendsList({ viewerId }: FriendsListProps): ReactElement {
               key={friend.id}
               className="flex items-center justify-between gap-3 p-4"
             >
-              <div className="min-w-0 wrap-anywhere">
-                <p className="font-medium">{friend.username}</p>
-                <p className="text-muted-foreground text-sm tabular-nums">
-                  {formatPoints.format(friend.totalPoints)} total points
-                </p>
+              <div className="flex min-w-0 items-center gap-2">
+                <PlayerAvatar
+                  username={friend.username}
+                  url={friend.avatarUrl}
+                  className="size-8 text-xs"
+                />
+                <div className="min-w-0 wrap-anywhere">
+                  <p className="font-medium">{friend.username}</p>
+                  <p className="text-muted-foreground text-sm tabular-nums">
+                    {formatPoints.format(friend.totalPoints)} total points
+                  </p>
+                </div>
               </div>
               <Button
                 type="button"

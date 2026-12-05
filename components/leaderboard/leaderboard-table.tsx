@@ -40,7 +40,7 @@ export function LeaderboardTable({
     if (isViewer || friendIds.has(player.userId)) {
       return (
         <span className="text-muted-foreground text-xs">
-          {isViewer ? "You" : "Friend"}
+          {isViewer ? "You" : "Following"}
         </span>
       );
     }
@@ -51,11 +51,11 @@ export function LeaderboardTable({
         type="button"
         size="sm"
         variant="outline"
-        aria-label={`Add friend: ${player.username}`}
+        aria-label={`Follow ${player.username}`}
         disabled={addDisabled}
         onClick={() => add.mutate({ viewerId, friendId: player.userId })}
       >
-        {addingPlayer ? "Adding…" : "Add friend"}
+        {addingPlayer ? "Following…" : "Follow"}
       </Button>
     );
   }
@@ -74,7 +74,7 @@ export function LeaderboardTable({
   return (
     <div className="space-y-4">
       <p role="status" className="sr-only">
-        {add.isSuccess ? "Friend added." : ""}
+        {add.isSuccess ? "Player followed." : ""}
       </p>
       {leaderboard.isError && (
         <RetryNotice
@@ -89,15 +89,15 @@ export function LeaderboardTable({
       )}
       {viewerId && friendsQuery.isError && (
         <RetryNotice
-          message="Could not check your friends."
+          message="Could not check your following list."
           isRetrying={friendsQuery.isFetching}
           onRetry={() => void friendsQuery.refetch()}
-          retryLabel="Retry friends"
+          retryLabel="Retry following list"
         />
       )}
       {addFailed && (
         <p role="alert" className="text-destructive text-sm">
-          Could not add this player. Please try again.
+          Could not follow this player. Please try again.
         </p>
       )}
       {players && players.length > 0 && (

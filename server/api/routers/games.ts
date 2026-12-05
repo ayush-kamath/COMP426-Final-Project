@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   createTRPCRouter,
@@ -19,6 +19,7 @@ import {
 import {
   DifficultySchema,
   GameIdInputSchema,
+  GameHistorySchema,
   GameStateSchema,
   GameSummarySchema,
   SetAttackInputSchema,
@@ -117,14 +118,30 @@ export const gamesRouter = createTRPCRouter({
     }),
 
   getGames: protectedDatabaseProcedure
-    .output(z.object({ games: z.array(GameSummarySchema) }))
-    .query(async ({ ctx }) => ({
-      games: await ctx.db
-        .select(gameSummaryColumns)
-        .from(games)
-        .where(eq(games.userId, ctx.subject.id))
-        .orderBy(desc(games.createdAt), desc(games.id)),
-    })),
+    .input(z.object({ viewerId: z.uuid().optional() }).optional())
+    .output(z.object({ games: z.array(GameHistorySchema) }))
+    .query(async ({ ctx, input }) => {
+      if (input?.viewerId && input.viewerId !== ctx.subject.id) {
+        throw new TRPCError({ code: "FORBIDDEN" });
+      }
+      return {
+        games: await ctx.db
+          .select({
+            ...gameSummaryColumns,
+            createdAt: games.createdAt,
+            finishedAt: games.finishedAt,
+            totalGuesses: count(moves.id),
+          })
+          .from(games)
+          .leftJoin(
+            moves,
+            and(eq(moves.gameId, games.id), eq(moves.player, "player")),
+          )
+          .where(eq(games.userId, ctx.subject.id))
+          .groupBy(games.id)
+          .orderBy(desc(games.createdAt), desc(games.id)),
+      };
+    }),
 
   getGame: protectedDatabaseProcedure
     .input(GameIdInputSchema)

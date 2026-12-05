@@ -492,8 +492,8 @@ test("a winning attack ends the game, skips the bot, and awards its score once",
   assert.equal(turn.status, "completed");
   assert.equal(turn.winner, "player");
   assert.equal(turn.computerAttack, null);
-  assert.equal(turn.pointsEarned, 475);
-  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 475);
+  assert.equal(turn.pointsEarned, 900);
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 900);
   assert.equal(
     (await alice.profiles.getAuthedUserProfile()).totalGamesPlayed,
     1,
@@ -510,7 +510,7 @@ test("a winning attack ends the game, skips the bot, and awards its score once",
     alice.games.forfeitGame({ gameId }),
     trpcError("CONFLICT"),
   );
-  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 475);
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 900);
 });
 
 test("a computer win completes the game and blocks additional turns", async () => {
@@ -538,6 +538,33 @@ test("a computer win completes the game and blocks additional turns", async () =
   );
 });
 
+test("additional player guesses reduce the persisted winning score and lifetime total", async () => {
+  const gameId = await startGame();
+  const targets = computerFleet.flatMap(shipCells);
+  const previousGuesses = [
+    ...emptyCells(computerFleet).slice(0, 3),
+    ...targets.slice(0, -1),
+  ];
+  await seedTurns(
+    gameId,
+    previousGuesses,
+    emptyCells(playerFleet).slice(0, previousGuesses.length),
+  );
+  const finalAttack = { gameId, ...targets[targets.length - 1] };
+  const result = await alice.games.setAttack(finalAttack);
+  assert.equal(result.pointsEarned, 885);
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 885);
+  assert.equal((await alice.games.getGame({ gameId })).pointsEarned, 885);
+  const history = (await alice.games.getGames()).games[0];
+  assert.equal(history.pointsEarned, 885);
+  assert.equal(history.totalGuesses, 18);
+  await assert.rejects(
+    alice.games.setAttack(finalAttack),
+    trpcError("CONFLICT"),
+  );
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 885);
+});
+
 test("forfeits are idempotent and record the actual deduction at the score floor", async () => {
   await db.update(users).set({ totalScore: 6 }).where(eq(users.id, aliceId));
   const { gameId } = await alice.games.createGame({ difficulty: "easy" });
@@ -555,6 +582,50 @@ test("forfeits are idempotent and record the actual deduction at the score floor
   await assert.rejects(
     alice.games.setShips({ gameId, ships: playerFleet }),
     trpcError("CONFLICT"),
+  );
+});
+
+test("game history includes unfinished and past games with player-only guess counts", async () => {
+  const activeId = await startGame();
+  await alice.games.setAttack({ gameId: activeId, row: 0, col: 0 });
+  const setup = await alice.games.createGame({ difficulty: "easy" });
+  const forfeited = await alice.games.createGame({ difficulty: "hard" });
+  await alice.games.forfeitGame({ gameId: forfeited.gameId });
+  const [completed] = await db
+    .insert(games)
+    .values({
+      userId: aliceId,
+      difficulty: "easy",
+      status: "completed",
+      winner: "player",
+      score: 375,
+      finishedAt: new Date(),
+    })
+    .returning();
+  await bob.games.createGame({ difficulty: "easy" });
+
+  const { games: history } = await alice.games.getGames({ viewerId: aliceId });
+  assert.equal(history.length, 4);
+  const active = history.find((game) => game.gameId === activeId)!;
+  assert.equal(active.status, "active");
+  assert.equal(active.totalGuesses, 1);
+  assert.equal(active.finishedAt, null);
+  assert.ok(active.createdAt instanceof Date);
+  assert.equal(
+    history.find((game) => game.gameId === setup.gameId)!.totalGuesses,
+    0,
+  );
+  assert.equal(
+    history.find((game) => game.gameId === forfeited.gameId)!.status,
+    "forfeited",
+  );
+  const past = history.find((game) => game.gameId === completed.id)!;
+  assert.equal(past.pointsEarned, 375);
+  assert.ok(past.finishedAt instanceof Date);
+  assert.equal((await alice.games.getGames()).games.length, 4);
+  await assert.rejects(
+    bob.games.getGames({ viewerId: aliceId }),
+    trpcError("FORBIDDEN"),
   );
 });
 
@@ -595,7 +666,7 @@ test("a failed score update rolls back the final attack and allows a safe retry"
     2147483647,
   );
   await db.update(users).set({ totalScore: 0 }).where(eq(users.id, aliceId));
-  assert.equal((await alice.games.setAttack(finalAttack)).pointsEarned, 475);
+  assert.equal((await alice.games.setAttack(finalAttack)).pointsEarned, 900);
 });
 
 test("RLS prevents direct browser roles from reading hidden fleets", async () => {

@@ -1,83 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type ReactElement, type SubmitEvent } from "react";
 import { useCreateGame } from "@/components/game/use-create-game";
 import { Button } from "@/components/ui/button";
+import { SCORING } from "@/server/game/rules";
 import type { Difficulty } from "@/server/models/game";
-import { api } from "@/utils/trpc/api";
 
 const DIFFICULTIES = [
   { value: "easy", description: "A relaxed opponent that fires at random." },
   { value: "hard", description: "An opponent that follows up on its hits." },
 ] as const;
-
-function UnfinishedGames(): ReactElement {
-  const games = api.games.getGames.useQuery();
-
-  if (games.isPending) {
-    return (
-      <p role="status" className="text-muted-foreground text-sm">
-        Loading games…
-      </p>
-    );
-  }
-  if (games.isError) {
-    return (
-      <div className="flex flex-wrap items-center gap-3">
-        <p role="alert" className="text-destructive text-sm">
-          Could not load your games.
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void games.refetch()}
-        >
-          Try again
-        </Button>
-      </div>
-    );
-  }
-
-  const unfinished = games.data.games.filter(
-    (game) => game.status === "setup" || game.status === "active",
-  );
-  if (unfinished.length === 0) {
-    return (
-      <p className="text-muted-foreground text-sm">
-        Your next game starts with a fleet of five ships.
-      </p>
-    );
-  }
-
-  return (
-    <ul className="divide-y rounded-md border">
-      {unfinished.map((game) => {
-        const needsSetup = game.status === "setup";
-        return (
-          <li
-            key={game.gameId}
-            className="flex items-center justify-between gap-4 p-4"
-          >
-            <div>
-              <p className="font-medium capitalize">
-                {game.difficulty} opponent
-              </p>
-              <p className="text-muted-foreground text-sm">
-                {needsSetup ? "Fleet not confirmed" : "Battle in progress"}
-              </p>
-            </div>
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/games/${game.gameId}`}>
-                {needsSetup ? "Arrange fleet" : "Resume battle"}
-              </Link>
-            </Button>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 export function NewGame(): ReactElement {
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
@@ -135,6 +67,11 @@ export function NewGame(): ReactElement {
               ))}
             </div>
           </fieldset>
+          <p className="text-muted-foreground text-sm">
+            Winning adds {SCORING.efficiencyPerUntriedCell} points for each
+            untried square. Every extra guess reduces that bonus by{" "}
+            {SCORING.efficiencyPerUntriedCell} points.
+          </p>
           {createGame.error && (
             <p role="alert" className="text-destructive text-sm">
               Could not create your game. {createGame.error.message} Please try
@@ -145,12 +82,6 @@ export function NewGame(): ReactElement {
             {isCreating ? "Creating game…" : "Arrange fleet"}
           </Button>
         </form>
-      </section>
-      <section aria-labelledby="unfinished-games" className="space-y-3">
-        <h2 id="unfinished-games" className="text-lg font-semibold">
-          Your unfinished games
-        </h2>
-        <UnfinishedGames />
       </section>
     </div>
   );

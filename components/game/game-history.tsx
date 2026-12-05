@@ -7,11 +7,13 @@ import { RetryNotice } from "@/components/ui/retry-notice";
 import { api, type RouterOutputs } from "@/utils/trpc/api";
 
 type SavedGame = RouterOutputs["games"]["getGames"]["games"][number];
-const dateFormat = new Intl.DateTimeFormat("en-US", {
+const dateTimeFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
   year: "numeric",
   timeZone: "America/New_York",
+  hour: "numeric",
+  minute: "2-digit",
 });
 
 function gameLabels(game: SavedGame): { result: string; action: string } {
@@ -62,7 +64,7 @@ function SavedGameList({ games }: { games: SavedGame[] }): ReactElement {
               <p className="text-muted-foreground text-sm">
                 {unfinished ? "Started" : "Finished"}{" "}
                 <time dateTime={date.toISOString()}>
-                  {dateFormat.format(date)}
+                  {dateTimeFormat.format(date)}
                 </time>
               </p>
             </div>

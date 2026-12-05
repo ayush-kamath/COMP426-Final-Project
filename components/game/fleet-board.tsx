@@ -32,6 +32,7 @@ type BoardInteraction = {
 type FleetBoardProps = {
   ships: ShipPlacement[];
   attacks?: Attack[];
+  highlightLatestShot?: boolean;
   label?: string;
   interaction?: BoardInteraction;
 };
@@ -46,6 +47,7 @@ function shipSegments(ship: ShipPlacement) {
 export function FleetBoard({
   ships,
   attacks = [],
+  highlightLatestShot = true,
   label = "Your fleet",
   interaction,
 }: FleetBoardProps): ReactElement {
@@ -60,7 +62,7 @@ export function FleetBoard({
   const destroyedCells = new Set(
     sunkShips(ships, attacks).flatMap(shipCells).map(cellKey),
   );
-  const latestAttack = attacks.at(-1);
+  const latestAttack = highlightLatestShot ? attacks.at(-1) : undefined;
   const latestAttackKey = latestAttack && cellKey(latestAttack);
   const fleetVisible = placement !== undefined || ships.length > 0;
 
@@ -159,17 +161,13 @@ export function FleetBoard({
               const description = [cellLabel(cell)];
               if (ship) description.push(SHIP_NAMES[ship]);
               else if (fleetVisible) description.push("water");
-              let marker = "";
               if (isPreview) {
                 description.push(
                   invalidPreview ? "cannot place here" : "can place here",
                 );
-                if (invalidPreview) marker = "×";
               }
               if (attack) {
                 description.push(destroyed ? "ship sunk" : attack.result);
-                if (attack.result === "miss") marker = "·";
-                else marker = destroyed ? "◆" : "×";
               } else if (targeting) {
                 description.push("untried");
               }
@@ -193,19 +191,32 @@ export function FleetBoard({
                       )}
                     />
                   )}
-                  {marker && (
+                  {attack?.result === "hit" && (
+                    <span
+                      aria-hidden="true"
+                      className="relative text-xl/none font-bold text-red-400 [-webkit-text-stroke:0.5px_var(--color-red-800)] sm:text-2xl/none"
+                    >
+                      ×
+                    </span>
+                  )}
+                  {attack?.result === "miss" && (
+                    <span
+                      aria-hidden="true"
+                      className="text-muted-foreground relative text-[9px]/none font-medium whitespace-nowrap sm:text-xs/none"
+                    >
+                      miss
+                    </span>
+                  )}
+                  {isPreview && invalidPreview && !attack && (
                     <span
                       aria-hidden="true"
                       className={cn(
                         "relative",
                         segment &&
                           "bg-card text-destructive grid size-2/3 place-items-center rounded-sm font-bold",
-                        segment &&
-                          destroyed &&
-                          "bg-destructive text-destructive-foreground",
                       )}
                     >
-                      {marker}
+                      ×
                     </span>
                   )}
                 </>
@@ -219,12 +230,6 @@ export function FleetBoard({
                 isPreview &&
                   invalidPreview &&
                   "border-destructive/65 bg-destructive/10 text-destructive",
-                attack?.result === "miss" &&
-                  "border-input/60 bg-muted text-muted-foreground text-xl font-bold",
-                attack?.result === "hit" &&
-                  "border-destructive/65 bg-destructive/10 text-destructive font-bold",
-                destroyed &&
-                  "border-destructive bg-destructive text-destructive-foreground",
                 key === latestAttackKey &&
                   "after:pointer-events-none after:absolute after:inset-0 after:ring-2 after:ring-ring after:ring-inset",
               );

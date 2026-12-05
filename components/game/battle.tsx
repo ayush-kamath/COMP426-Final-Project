@@ -26,6 +26,7 @@ type GameState = RouterOutputs["games"]["getGame"];
 
 type BattleProps = {
   game: GameState;
+  viewingHistory: boolean;
   disabled: boolean;
   checkingState: boolean;
   resolvingTurn: boolean;
@@ -43,7 +44,7 @@ function attackDescription(attack: Attack): string {
 
 type BattleResultProps = Pick<
   BattleProps,
-  "game" | "disabled" | "replaying" | "onReplay"
+  "game" | "viewingHistory" | "disabled" | "replaying" | "onReplay"
 > & {
   playerHits: number;
   enemySunk: number;
@@ -51,6 +52,7 @@ type BattleResultProps = Pick<
 
 function BattleResult({
   game,
+  viewingHistory,
   disabled,
   replaying,
   onReplay,
@@ -105,17 +107,16 @@ function BattleResult({
           )}
         </ul>
       )}
-      <div className="flex flex-wrap gap-3">
-        <Button disabled={disabled} onClick={onReplay}>
-          {replaying ? "Creating game…" : `Play again (${game.difficulty})`}
-        </Button>
-        <Button asChild variant="outline">
-          <Link href="/">Back to home</Link>
-        </Button>
-        <Button asChild variant="outline">
-          <Link href="/leaderboard">Leaderboard</Link>
-        </Button>
-      </div>
+      {!viewingHistory && (
+        <div className="flex flex-wrap gap-3">
+          <Button disabled={disabled} onClick={onReplay}>
+            {replaying ? "Creating game…" : `Play again (${game.difficulty})`}
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/leaderboard">Leaderboard</Link>
+          </Button>
+        </div>
+      )}
     </section>
   );
 }
@@ -164,6 +165,7 @@ function RecentTurns({
 
 export function Battle({
   game,
+  viewingHistory,
   disabled,
   checkingState,
   resolvingTurn,
@@ -208,6 +210,7 @@ export function Battle({
       {finished && (
         <BattleResult
           game={game}
+          viewingHistory={viewingHistory}
           disabled={disabled}
           replaying={replaying}
           onReplay={onReplay}
@@ -235,73 +238,26 @@ export function Battle({
           ))}
         </dl>
       </div>
-      <div className="grid items-start gap-6 md:grid-cols-2">
+      {playerShips.length > 0 && (
         <section
-          aria-labelledby="enemy-heading"
-          className="bg-card min-w-0 space-y-4 rounded-lg border p-3 sm:p-5"
-          aria-busy={resolvingTurn || checkingState}
+          aria-labelledby="fleet-status-heading"
+          className="bg-card space-y-3 rounded-lg border p-3 sm:p-5"
         >
-          <h2 id="enemy-heading" className="font-semibold">
-            Enemy waters
+          <h2 id="fleet-status-heading" className="font-semibold">
+            Your fleet
           </h2>
-          <FleetBoard
-            ships={[]}
-            label="Enemy waters"
-            attacks={playerAttacks}
-            interaction={
-              finished
-                ? undefined
-                : {
-                    mode: "attack",
-                    disabled,
-                    onSelect: onAttack,
-                  }
-            }
-          />
-          <ul
-            className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs"
-            aria-label="Attack markers"
-          >
-            <li>
-              <span aria-hidden="true">×</span> Hit
-            </li>
-            <li>
-              <span aria-hidden="true">◆</span> Ship sunk
-            </li>
-            <li>
-              <span aria-hidden="true">·</span> Miss
-            </li>
-            <li className="flex items-center gap-1">
-              <span aria-hidden="true" className="border-ring size-2 border" />
-              Latest shot
-            </li>
-          </ul>
-        </section>
-        <section
-          aria-labelledby="your-waters-heading"
-          className="bg-card min-w-0 space-y-4 rounded-lg border p-3 sm:p-5"
-        >
-          <h2 id="your-waters-heading" className="font-semibold">
-            Your waters
-          </h2>
-          <FleetBoard
-            ships={playerShips}
-            label="Your waters"
-            attacks={computerAttacks}
-          />
-          <ul
-            className="flex flex-wrap gap-x-4 gap-y-2 text-xs"
-            aria-label="Your fleet status"
-          >
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-5">
             {playerShips.map((ship) => {
               const cells = shipCells(ship);
               const hits = cells.filter((cell) =>
                 computerHits.has(cellKey(cell)),
               ).length;
               return (
-                <li key={ship.type} className="flex flex-wrap gap-x-2">
-                  <span>{SHIP_NAMES[ship.type]}</span>
-                  <span className="text-muted-foreground">
+                <li key={ship.type} className="grid gap-1">
+                  <span className="text-sm font-medium">
+                    {SHIP_NAMES[ship.type]}
+                  </span>
+                  <span className="text-muted-foreground text-xs">
                     {hits === cells.length
                       ? "Sunk"
                       : `${cells.length - hits}/${cells.length} intact`}
@@ -311,11 +267,61 @@ export function Battle({
             })}
           </ul>
         </section>
+      )}
+      <div className="space-y-3">
+        {!viewingHistory && (
+          <p className="text-muted-foreground flex items-center gap-1 px-3 text-xs sm:px-5">
+            <span aria-hidden="true" className="border-ring size-2 border" />
+            Latest shot
+          </p>
+        )}
+        <div className="grid gap-6 md:grid-cols-2">
+          <section
+            aria-labelledby="enemy-heading"
+            className="bg-card min-w-0 space-y-4 rounded-lg border p-3 sm:p-5"
+            aria-busy={resolvingTurn || checkingState}
+          >
+            <h2 id="enemy-heading" className="font-semibold">
+              Enemy waters
+            </h2>
+            <FleetBoard
+              ships={[]}
+              label="Enemy waters"
+              attacks={playerAttacks}
+              highlightLatestShot={!viewingHistory}
+              interaction={
+                finished
+                  ? undefined
+                  : {
+                      mode: "attack",
+                      disabled,
+                      onSelect: onAttack,
+                    }
+              }
+            />
+          </section>
+          <section
+            aria-labelledby="your-waters-heading"
+            className="bg-card min-w-0 space-y-4 rounded-lg border p-3 sm:p-5"
+          >
+            <h2 id="your-waters-heading" className="font-semibold">
+              Your waters
+            </h2>
+            <FleetBoard
+              ships={playerShips}
+              label="Your waters"
+              attacks={computerAttacks}
+              highlightLatestShot={!viewingHistory}
+            />
+          </section>
+        </div>
       </div>
-      <RecentTurns
-        playerAttacks={playerAttacks}
-        computerAttacks={computerAttacks}
-      />
+      {!viewingHistory && (
+        <RecentTurns
+          playerAttacks={playerAttacks}
+          computerAttacks={computerAttacks}
+        />
+      )}
     </div>
   );
 }

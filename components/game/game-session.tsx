@@ -22,16 +22,20 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
   const actionInFlight = useRef(false);
   const [confirmingForfeit, setConfirmingForfeit] = useState(false);
   const input = { gameId: initialGame.gameId };
+  const viewingHistory =
+    initialGame.status === "completed" || initialGame.status === "forfeited";
   const {
-    data: game,
+    data: currentGame,
     isError,
     isFetching,
     refetch,
   } = api.games.getGame.useQuery(input, {
     initialData: initialGame,
+    enabled: !viewingHistory,
     refetchOnMount: "always",
     retry: false,
   });
+  const game = viewingHistory ? initialGame : currentGame;
 
   async function refreshAfterAction(): Promise<void> {
     // Re-read even after an error: the server may have committed a lost response.
@@ -57,6 +61,10 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
   const settingUp = game.status === "setup";
   const fighting = game.status === "active";
   const unfinished = settingUp || fighting;
+  let title = "Battle at sea";
+  if (viewingHistory) title = "Game History";
+  else if (settingUp) title = "Arrange your fleet";
+
   const busy =
     save.isPending || attack.isPending || forfeit.isPending || replaying;
   const disabled = busy || isError || isFetching;
@@ -111,7 +119,7 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
       <header className="console-panel flex flex-wrap items-start justify-between gap-4 px-5 py-5 sm:px-8 sm:py-6">
         <div className="min-w-0 flex-1 basis-80 space-y-2">
           <h1 className="text-3xl leading-tight font-bold sm:text-4xl">
-            {settingUp ? "Arrange your fleet" : "Battle at sea"}
+            {title}
           </h1>
           {settingUp && (
             <p className="text-muted-foreground text-sm">
@@ -120,9 +128,11 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
           )}
           <p className="text-muted-foreground flex flex-wrap gap-x-3 font-mono text-xs uppercase">
             <span>{game.difficulty} opponent</span>
-            <span>
-              {BOARD_SIZE} × {BOARD_SIZE}
-            </span>
+            {!viewingHistory && (
+              <span>
+                {BOARD_SIZE} × {BOARD_SIZE}
+              </span>
+            )}
           </p>
         </div>
         {unfinished && (
@@ -135,7 +145,7 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
           />
         )}
       </header>
-      {isError && (
+      {!viewingHistory && isError && (
         <RetryNotice
           message="Couldn’t refresh the game."
           isRetrying={busy || isFetching}
@@ -169,8 +179,9 @@ export function GameSession({ initialGame }: GameSessionProps): ReactElement {
       ) : (
         <Battle
           game={game}
+          viewingHistory={viewingHistory}
           disabled={gameplayDisabled}
-          checkingState={isFetching}
+          checkingState={!viewingHistory && isFetching}
           resolvingTurn={attack.isPending}
           forfeiting={forfeit.isPending}
           replaying={replaying}

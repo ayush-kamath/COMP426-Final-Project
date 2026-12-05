@@ -12,14 +12,26 @@ In Supabase Authentication → Sign In / Providers → Email, enable email/passw
 signups and turn **Confirm Email** off. Registration signs the user in immediately;
 there is no email confirmation step or callback URL to configure.
 
-Visit `/signup` to register with a username, email, and password, or `/login` to
+Visit `/signup` to register with a display name, email, and password, or `/login` to
 sign in to an existing account.
 
 After registration or sign in, the app initializes the public profile through
-`profiles.handleNewUser` using the signup username. Existing profiles are kept.
-Accounts without a valid signup username are sent to `/profile/setup`. The home
+`profiles.handleNewUser` using the signup display name. Existing profiles are kept.
+Accounts without a valid signup display name are sent to `/profile/setup`. The home
 page requires authentication and shows total points and finished games.
 Sign out clears the session in the current browser.
+
+## Profile settings
+
+Open **Profile settings** from the home page to edit your display name and
+preview, replace, or remove your avatar. Select **Save changes** to apply your
+edits. The home page, leaderboard, and following list use your display name.
+
+To enable avatar uploads, run `supabase/avatar-storage.sql` in your Supabase
+project's SQL Editor. It creates the public `avatars` bucket and grants signed-in
+players permission to upload and remove files in their own folders. If the bucket
+already exists, check that it is public and accepts JPG, PNG, and WebP files up
+to 2 MB. Display name editing uses the existing profile table.
 
 ## Game setup
 
@@ -43,7 +55,7 @@ allowed. Refreshing or choosing **Resume battle** restores the recorded turns.
 Sinking all five enemy ships wins the game. Results show the points actually
 awarded: 10 per hit, 25 per ship sunk, and a victory bonus of 100 on Easy or 200 on
 Hard. A win also earns 5 points per untried square. **Forfeit game** asks for
-confirmation and ends the game with 0 points awarded.
+confirmation and deducts up to 10 points from your total, with a minimum total of 0.
 Completed and forfeited games show a read-only board and **Play again** starts a
 new game at the same difficulty. Returning home refreshes points and games played.
 

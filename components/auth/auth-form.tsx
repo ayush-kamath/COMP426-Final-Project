@@ -15,8 +15,8 @@ const formModes = {
   },
   profile: {
     submit: completeProfile,
-    label: "Save username",
-    pendingLabel: "Saving username…",
+    label: "Save display name",
+    pendingLabel: "Saving display name…",
   },
 };
 
@@ -83,14 +83,14 @@ export function AuthForm({ mode, className }: AuthFormProps): ReactElement {
       <fieldset disabled={pending} className="space-y-4 disabled:opacity-60">
         {mode !== "login" ? (
           <Field
-            label="Username"
+            label="Display name"
             name="username"
             autoComplete="nickname"
             minLength={1}
             maxLength={32}
             defaultValue={state.values?.username}
             errors={state.fieldErrors?.username}
-            hint="Your public name. Use 1 to 32 characters."
+            hint="Use 1 to 32 characters."
           />
         ) : null}
         {mode !== "profile" ? (

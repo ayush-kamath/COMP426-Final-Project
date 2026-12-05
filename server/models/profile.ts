@@ -13,7 +13,7 @@ export const NewUserInputSchema = z.object({
   username: z
     .string()
     .trim()
-    .min(1, "Enter a username.")
+    .min(1, "Enter a display name.")
     .max(32, "Use 32 characters or fewer."),
 });
 export const FriendInputSchema = z.object({ friendId: z.uuid() });
@@ -24,3 +24,15 @@ export const AvatarInputSchema = z.object({
     .max(2048)
     .nullable(),
 });
+
+export const UpdateProfileInputSchema = z
+  .object({
+    viewerId: z.uuid(),
+    username: NewUserInputSchema.shape.username.optional(),
+    avatar: AvatarInputSchema.extend({
+      previousUrl: ProfileSchema.shape.avatarUrl,
+    }).optional(),
+  })
+  .refine(
+    ({ username, avatar }) => username !== undefined || avatar !== undefined,
+  );

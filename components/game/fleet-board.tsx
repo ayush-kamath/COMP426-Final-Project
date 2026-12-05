@@ -32,7 +32,6 @@ type BoardInteraction = {
 type FleetBoardProps = {
   ships: ShipPlacement[];
   attacks?: Attack[];
-  highlightLatestShot?: boolean;
   label?: string;
   interaction?: BoardInteraction;
 };
@@ -47,7 +46,6 @@ function shipSegments(ship: ShipPlacement) {
 export function FleetBoard({
   ships,
   attacks = [],
-  highlightLatestShot = true,
   label = "Your fleet",
   interaction,
 }: FleetBoardProps): ReactElement {
@@ -62,8 +60,6 @@ export function FleetBoard({
   const destroyedCells = new Set(
     sunkShips(ships, attacks).flatMap(shipCells).map(cellKey),
   );
-  const latestAttack = highlightLatestShot ? attacks.at(-1) : undefined;
-  const latestAttackKey = latestAttack && cellKey(latestAttack);
   const fleetVisible = placement !== undefined || ships.length > 0;
 
   let instructions = "";
@@ -171,7 +167,6 @@ export function FleetBoard({
               } else if (targeting) {
                 description.push("untried");
               }
-              if (key === latestAttackKey) description.push("latest shot");
               const label = description.join(", ");
               const contents = (
                 <>
@@ -230,8 +225,6 @@ export function FleetBoard({
                 isPreview &&
                   invalidPreview &&
                   "border-destructive/65 bg-destructive/10 text-destructive",
-                key === latestAttackKey &&
-                  "after:pointer-events-none after:absolute after:inset-0 after:ring-2 after:ring-ring after:ring-inset",
               );
               return (
                 <td

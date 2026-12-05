@@ -237,7 +237,7 @@ export function FleetEditor({
             </h2>
             {selected && (
               <p
-                className="text-muted-foreground flex flex-wrap gap-x-3 text-sm"
+                className="text-ship-selection motion-safe:animate-ship-selection flex flex-wrap gap-x-3 text-sm font-bold"
                 aria-live="polite"
                 aria-atomic="true"
               >
@@ -245,7 +245,7 @@ export function FleetEditor({
                 <span className="capitalize">{orientation}</span>
               </p>
             )}
-            <p className="text-muted-foreground text-sm">
+            <p className="text-muted-foreground text-sm font-bold">
               Press Space to rotate the selected ship.
             </p>
           </div>

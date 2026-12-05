@@ -19,7 +19,6 @@ import {
   type Attack,
   type Cell,
 } from "@/server/models/game";
-import { cn } from "@/utils/cn";
 import type { RouterOutputs } from "@/utils/trpc/api";
 
 type GameState = RouterOutputs["games"]["getGame"];
@@ -121,48 +120,6 @@ function BattleResult({
   );
 }
 
-type RecentTurnsProps = Pick<GameState, "playerAttacks" | "computerAttacks">;
-
-function RecentTurns({
-  playerAttacks,
-  computerAttacks,
-}: RecentTurnsProps): ReactElement | null {
-  if (playerAttacks.length === 0) return null;
-
-  const firstRecentTurn = Math.max(0, playerAttacks.length - 5);
-  const recentTurns = playerAttacks
-    .slice(firstRecentTurn)
-    .map((player, offset) => {
-      const index = firstRecentTurn + offset;
-      return { number: index + 1, player, computer: computerAttacks[index] };
-    })
-    .reverse();
-
-  return (
-    <section aria-labelledby="turn-history-heading" className="space-y-3">
-      <h2 id="turn-history-heading" className="font-semibold">
-        Recent turns
-      </h2>
-      <ol className="bg-card divide-y rounded-md border">
-        {recentTurns.map(({ number, player, computer }) => (
-          <li
-            key={number}
-            className="grid gap-1 px-4 py-3 text-sm sm:grid-cols-[5rem_1fr_1fr]"
-          >
-            <span className="font-mono text-xs font-medium">Turn {number}</span>
-            <span>You {attackDescription(player)}</span>
-            {computer && (
-              <span className="text-muted-foreground">
-                Computer {attackDescription(computer)}
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
 export function Battle({
   game,
   viewingHistory,
@@ -218,26 +175,16 @@ export function Battle({
           enemySunk={enemySunk}
         />
       )}
-      <div className={cn("bg-card rounded-lg border", !finished && "divide-y")}>
-        <p
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          className={finished ? "sr-only" : "px-4 py-3 text-sm"}
-        >
-          {instruction}
-        </p>
-        <dl className="grid grid-cols-3 divide-x text-center">
-          {stats.map(({ label, value }) => (
-            <div key={label} className="px-2 py-3 sm:p-4">
-              <dt className="text-muted-foreground text-xs sm:text-sm">
-                {label}
-              </dt>
-              <dd className="mt-1 font-mono text-xl font-semibold">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      <dl className="bg-card grid grid-cols-3 divide-x rounded-lg border text-center">
+        {stats.map(({ label, value }) => (
+          <div key={label} className="px-2 py-3 sm:p-4">
+            <dt className="text-muted-foreground text-xs sm:text-sm">
+              {label}
+            </dt>
+            <dd className="mt-1 font-mono text-xl font-semibold">{value}</dd>
+          </div>
+        ))}
+      </dl>
       {playerShips.length > 0 && (
         <section
           aria-labelledby="fleet-status-heading"
@@ -268,60 +215,56 @@ export function Battle({
           </ul>
         </section>
       )}
-      <div className="space-y-3">
-        {!viewingHistory && (
-          <p className="text-muted-foreground flex items-center gap-1 px-3 text-xs sm:px-5">
-            <span aria-hidden="true" className="border-ring size-2 border" />
-            Latest shot
-          </p>
-        )}
-        <div className="grid gap-6 md:grid-cols-2">
-          <section
-            aria-labelledby="enemy-heading"
-            className="bg-card min-w-0 space-y-4 rounded-lg border p-3 sm:p-5"
-            aria-busy={resolvingTurn || checkingState}
-          >
-            <h2 id="enemy-heading" className="font-semibold">
-              Enemy waters
-            </h2>
-            <FleetBoard
-              ships={[]}
-              label="Enemy waters"
-              attacks={playerAttacks}
-              highlightLatestShot={!viewingHistory}
-              interaction={
-                finished
-                  ? undefined
-                  : {
-                      mode: "attack",
-                      disabled,
-                      onSelect: onAttack,
-                    }
-              }
-            />
-          </section>
-          <section
-            aria-labelledby="your-waters-heading"
-            className="bg-card min-w-0 space-y-4 rounded-lg border p-3 sm:p-5"
-          >
-            <h2 id="your-waters-heading" className="font-semibold">
-              Your waters
-            </h2>
-            <FleetBoard
-              ships={playerShips}
-              label="Your waters"
-              attacks={computerAttacks}
-              highlightLatestShot={!viewingHistory}
-            />
-          </section>
-        </div>
+      <p
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className={
+          finished
+            ? "sr-only"
+            : "bg-card rounded-lg border px-4 py-3 text-center text-sm"
+        }
+      >
+        <strong>Broadcast</strong>: {instruction}
+      </p>
+      <div className="grid gap-6 md:grid-cols-2">
+        <section
+          aria-labelledby="your-waters-heading"
+          className="bg-card min-w-0 space-y-4 rounded-lg border p-3 sm:p-5"
+        >
+          <h2 id="your-waters-heading" className="font-semibold">
+            Your waters
+          </h2>
+          <FleetBoard
+            ships={playerShips}
+            label="Your waters"
+            attacks={computerAttacks}
+          />
+        </section>
+        <section
+          aria-labelledby="enemy-heading"
+          className="bg-card min-w-0 space-y-4 rounded-lg border p-3 sm:p-5"
+          aria-busy={resolvingTurn || checkingState}
+        >
+          <h2 id="enemy-heading" className="font-semibold">
+            Enemy waters
+          </h2>
+          <FleetBoard
+            ships={[]}
+            label="Enemy waters"
+            attacks={playerAttacks}
+            interaction={
+              finished
+                ? undefined
+                : {
+                    mode: "attack",
+                    disabled,
+                    onSelect: onAttack,
+                  }
+            }
+          />
+        </section>
       </div>
-      {!viewingHistory && (
-        <RecentTurns
-          playerAttacks={playerAttacks}
-          computerAttacks={computerAttacks}
-        />
-      )}
     </div>
   );
 }

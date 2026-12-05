@@ -156,6 +156,7 @@ test("all private procedures require authentication", async () => {
     guest.profiles.getFriends(),
     guest.profiles.removeFriend({ friendId: bobId }),
     guest.profiles.updateAvatar({ avatarUrl: null }),
+    guest.profiles.updateProfile({ viewerId: aliceId, username: "Captain" }),
     guest.games.createGame({ difficulty: "easy" }),
     guest.games.getGames(),
     guest.games.getGame({ gameId }),
@@ -206,6 +207,74 @@ test("profiles are public, creation is idempotent, and avatars can be updated or
     guest.profiles.getProfile({ userId: randomUUID() }),
     trpcError("NOT_FOUND"),
   );
+});
+
+test("profile settings update the public display name and reject stale avatar edits", async () => {
+  const previous = "https://example.com/original.png";
+  const replacement = "https://example.com/replacement.png";
+  await alice.profiles.updateAvatar({ avatarUrl: previous });
+  await bob.profiles.addFriend({ friendId: aliceId });
+
+  await assert.rejects(
+    bob.profiles.updateProfile({ viewerId: aliceId, username: "Impersonator" }),
+    trpcError("FORBIDDEN"),
+  );
+  await assert.rejects(
+    alice.profiles.updateProfile({ viewerId: aliceId, username: "   " }),
+    trpcError("BAD_REQUEST"),
+  );
+
+  const update = await alice.profiles.updateProfile({
+    viewerId: aliceId,
+    username: "  Captain  ",
+    avatar: { avatarUrl: replacement, previousUrl: previous },
+  });
+  assert.equal(update.profile.username, "Captain");
+  assert.equal(update.replacedAvatarUrl, previous);
+
+  const retry = await alice.profiles.updateProfile({
+    viewerId: aliceId,
+    avatar: { avatarUrl: replacement, previousUrl: previous },
+  });
+  assert.equal(retry.replacedAvatarUrl, null);
+  await assert.rejects(
+    alice.profiles.updateProfile({
+      viewerId: aliceId,
+      username: "Stale name",
+      avatar: { avatarUrl: null, previousUrl: previous },
+    }),
+    trpcError("CONFLICT"),
+  );
+
+  assert.deepEqual(await guest.profiles.getProfile({ userId: aliceId }), {
+    id: aliceId,
+    username: "Captain",
+    avatarUrl: replacement,
+    totalPoints: 0,
+  });
+  assert.equal(
+    (await bob.profiles.getFriends()).friends[0].username,
+    "Captain",
+  );
+  assert.equal(
+    (await guest.leaderboard.getLeaderboard()).players.find(
+      ({ userId }) => userId === aliceId,
+    )?.username,
+    "Captain",
+  );
+
+  const nameOnly = await alice.profiles.updateProfile({
+    viewerId: aliceId,
+    username: "Skipper",
+  });
+  assert.equal(nameOnly.profile.avatarUrl, replacement);
+  const removal = await alice.profiles.updateProfile({
+    viewerId: aliceId,
+    avatar: { avatarUrl: null, previousUrl: replacement },
+  });
+  assert.equal(removal.profile.username, "Skipper");
+  assert.equal(removal.profile.avatarUrl, null);
+  assert.equal(removal.replacedAvatarUrl, replacement);
 });
 
 test("signup metadata initializes a missing profile using the authenticated caller", async () => {
@@ -586,7 +655,7 @@ test("games in setup cannot be forfeited until the fleet is confirmed", async ()
   assert.equal((await alice.games.forfeitGame({ gameId })).status, "forfeited");
 });
 
-test("active forfeits are idempotent, award zero points, and preserve lifetime totals", async () => {
+test("retrying a forfeit deducts a low balance only once and stops at zero", async () => {
   await db.update(users).set({ totalScore: 6 }).where(eq(users.id, aliceId));
   const gameId = await startGame("easy");
   const results = await Promise.all([
@@ -594,16 +663,16 @@ test("active forfeits are idempotent, award zero points, and preserve lifetime t
     alice.games.forfeitGame({ gameId }),
   ]);
   for (const result of results) {
-    assert.equal(result.pointsEarned, 0);
+    assert.equal(result.pointsEarned, -6);
     assert.equal(result.status, "forfeited");
     assert.equal(result.winner, "computer");
   }
-  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 6);
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 0);
   assert.equal(
     (await alice.profiles.getAuthedUserProfile()).totalGamesPlayed,
     1,
   );
-  assert.equal((await alice.games.getGame({ gameId })).pointsEarned, 0);
+  assert.equal((await alice.games.getGame({ gameId })).pointsEarned, -6);
   await assert.rejects(
     alice.games.setShips({ gameId, ships: playerFleet }),
     trpcError("CONFLICT"),
@@ -616,7 +685,9 @@ test("game history includes unfinished and past games with player-only guess cou
   const setup = await alice.games.createGame({ difficulty: "easy" });
   const forfeited = await alice.games.createGame({ difficulty: "hard" });
   await alice.games.setShips({ gameId: forfeited.gameId, ships: playerFleet });
-  await alice.games.forfeitGame({ gameId: forfeited.gameId });
+  const forfeit = await alice.games.forfeitGame({ gameId: forfeited.gameId });
+  assert.equal(forfeit.pointsEarned, 0);
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 0);
   const [completed] = await db
     .insert(games)
     .values({
@@ -655,7 +726,7 @@ test("game history includes unfinished and past games with player-only guess cou
   );
 });
 
-test("simultaneous forfeits in different games award zero points", async () => {
+test("simultaneous forfeits in different games share the available points", async () => {
   await db.update(users).set({ totalScore: 15 }).where(eq(users.id, aliceId));
   const firstId = await startGame("easy");
   const secondId = await startGame("hard");
@@ -663,11 +734,11 @@ test("simultaneous forfeits in different games award zero points", async () => {
     alice.games.forfeitGame({ gameId: firstId }),
     alice.games.forfeitGame({ gameId: secondId }),
   ]);
-  assert.equal(
-    results.reduce((total, result) => total + result.pointsEarned, 0),
-    0,
+  assert.deepEqual(
+    results.map((result) => result.pointsEarned).sort((a, b) => a - b),
+    [-10, -5],
   );
-  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 15);
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 0);
 });
 
 test("active forfeits discard hit points, persist the forfeited result, and block further play", async () => {
@@ -681,25 +752,26 @@ test("active forfeits discard hit points, persist the forfeited result, and bloc
     success: true,
     status: "forfeited",
     winner: "computer",
-    pointsEarned: 0,
+    pointsEarned: -10,
   });
   const state = await alice.games.getGame({ gameId });
   assert.equal(state.status, "forfeited");
-  assert.equal(state.pointsEarned, 0);
+  assert.equal(state.pointsEarned, -10);
   assert.equal(state.playerAttacks.length, 1);
   const [saved] = await db.select().from(games).where(eq(games.id, gameId));
   assert.ok(saved.finishedAt instanceof Date);
   const history = (await alice.games.getGames({ viewerId: aliceId })).games[0];
   assert.equal(history.status, "forfeited");
-  assert.equal(history.pointsEarned, 0);
+  assert.equal(history.pointsEarned, -10);
   assert.equal(history.totalGuesses, 1);
   assert.ok(history.finishedAt instanceof Date);
-  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 100);
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 90);
   assert.equal(
     (await guest.leaderboard.getLeaderboard()).players[0].totalPoints,
-    100,
+    90,
   );
-  assert.equal((await alice.games.forfeitGame({ gameId })).pointsEarned, 0);
+  assert.equal((await alice.games.forfeitGame({ gameId })).pointsEarned, -10);
+  assert.equal((await alice.profiles.getAuthedUserProfile()).totalPoints, 90);
   await assert.rejects(
     alice.games.setAttack({ gameId, row: 0, col: 0 }),
     trpcError("CONFLICT"),

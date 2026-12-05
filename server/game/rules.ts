@@ -15,6 +15,7 @@ export const SCORING = {
   easyWin: 100,
   hardWin: 200,
   efficiencyPerUntriedCell: 5,
+  forfeitPenalty: 10,
 } as const;
 
 export function victoryBonus(difficulty: Difficulty): number {

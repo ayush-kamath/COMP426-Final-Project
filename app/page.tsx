@@ -21,6 +21,9 @@ export default async function HomePage(): Promise<ReactElement> {
         <Button asChild variant="ghost">
           <Link href="/friends">Following list</Link>
         </Button>
+        <Button asChild variant="ghost">
+          <Link href="/profile/settings">Profile settings</Link>
+        </Button>
         <LogoutButton />
       </nav>
       <div className="grid border md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">

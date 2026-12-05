@@ -132,7 +132,7 @@ export async function completeProfile(
     await createCaller({ subject }).profiles.handleNewUser(input.data);
   } catch {
     return {
-      error: "Couldn't save your username. Try again.",
+      error: "Couldn't save your display name. Try again.",
       values: input.data,
     };
   }

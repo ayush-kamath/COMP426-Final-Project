@@ -14,6 +14,7 @@ import {
   NewUserInputSchema,
   ProfileSchema,
   SuccessSchema,
+  UpdateProfileInputSchema,
 } from "@/server/models/profile";
 
 const publicProfileColumns = {
@@ -26,8 +27,8 @@ const publicProfileColumns = {
 const FriendViewerSchema = z.object({ viewerId: z.uuid().optional() });
 const FriendMutationSchema = FriendInputSchema.extend(FriendViewerSchema.shape);
 
-function assertFriendViewer(subjectId: string, viewerId?: string): void {
-  // The viewer ID scopes the cache. Authorization still comes from the session.
+function assertProfileViewer(subjectId: string, viewerId?: string): void {
+  // Authorization comes from the session. The viewer ID detects a stale page.
   if (viewerId === undefined || viewerId === subjectId) return;
   throw new TRPCError({
     code: "FORBIDDEN",
@@ -95,7 +96,7 @@ export const profilesRouter = createTRPCRouter({
     .output(SuccessSchema)
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.subject.id;
-      assertFriendViewer(userId, input.viewerId);
+      assertProfileViewer(userId, input.viewerId);
       if (input.friendId === userId) {
         throw new TRPCError({
           code: "BAD_REQUEST",
@@ -129,7 +130,7 @@ export const profilesRouter = createTRPCRouter({
       }),
     )
     .query(async ({ ctx, input }) => {
-      assertFriendViewer(ctx.subject.id, input?.viewerId);
+      assertProfileViewer(ctx.subject.id, input?.viewerId);
       const friendProfiles = await ctx.db
         .select({
           id: users.id,
@@ -147,7 +148,7 @@ export const profilesRouter = createTRPCRouter({
     .input(FriendMutationSchema)
     .output(SuccessSchema)
     .mutation(async ({ ctx, input }) => {
-      assertFriendViewer(ctx.subject.id, input.viewerId);
+      assertProfileViewer(ctx.subject.id, input.viewerId);
       await ctx.db
         .delete(friends)
         .where(
@@ -157,6 +158,53 @@ export const profilesRouter = createTRPCRouter({
           ),
         );
       return { success: true };
+    }),
+
+  updateProfile: protectedDatabaseProcedure
+    .input(UpdateProfileInputSchema)
+    .output(
+      z.object({
+        profile: ProfileSchema,
+        replacedAvatarUrl: ProfileSchema.shape.avatarUrl,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      assertProfileViewer(ctx.subject.id, input.viewerId);
+      const ownProfile = eq(users.id, ctx.subject.id);
+
+      return ctx.db.transaction(async (tx) => {
+        const [current] = await tx
+          .select({ avatarUrl: users.avatarUrl })
+          .from(users)
+          .where(ownProfile)
+          .for("update");
+        if (!current) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Profile not found.",
+          });
+        }
+
+        const { avatar, username } = input;
+        const avatarChanged = avatar && avatar.avatarUrl !== current.avatarUrl;
+        if (avatarChanged && avatar.previousUrl !== current.avatarUrl) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message:
+              "Your avatar changed in another tab. Reload and try again.",
+          });
+        }
+
+        const [profile] = await tx
+          .update(users)
+          .set({ username, avatarUrl: avatar?.avatarUrl })
+          .where(ownProfile)
+          .returning(publicProfileColumns);
+        return {
+          profile,
+          replacedAvatarUrl: avatarChanged ? current.avatarUrl : null,
+        };
+      });
     }),
 
   updateAvatar: protectedDatabaseProcedure

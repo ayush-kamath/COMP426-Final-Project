@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactElement } from "react";
+import { PlayerAvatar } from "@/components/profile/player-avatar";
 import { Button } from "@/components/ui/button";
 import { api, type RouterOutputs } from "@/utils/trpc/api";
 
@@ -19,12 +20,18 @@ export function PlayerSummary({
 
   return (
     <section className="space-y-4" aria-labelledby="welcome">
-      <h2
-        id="welcome"
-        className="font-sans text-base font-medium tracking-normal wrap-anywhere"
-      >
-        {profile.data.username}
-      </h2>
+      <div className="flex items-center gap-3">
+        <PlayerAvatar
+          username={profile.data.username}
+          url={profile.data.avatarUrl}
+        />
+        <h2
+          id="welcome"
+          className="min-w-0 font-sans text-base font-medium tracking-normal wrap-anywhere"
+        >
+          {profile.data.username}
+        </h2>
+      </div>
       <dl className="bg-background/85 grid grid-cols-2 divide-x border-y">
         <div className="min-w-0 py-3 pr-3 sm:py-4">
           <dt className="text-muted-foreground text-sm">Total points</dt>

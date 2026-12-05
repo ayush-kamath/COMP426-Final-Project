@@ -2,6 +2,7 @@
 
 import type { ReactElement } from "react";
 import { Button } from "@/components/ui/button";
+import { SCORING } from "@/server/game/rules";
 
 type ForfeitGameProps = {
   confirming: boolean;
@@ -31,7 +32,10 @@ export function ForfeitGame({
         <>
           <div className="space-y-1 text-sm">
             <p className="font-semibold">Forfeit this game?</p>
-            <p>This ends the game and awards 0 points.</p>
+            <p>
+              You’ll lose up to {SCORING.forfeitPenalty} points. Your total
+              score will not go below 0.
+            </p>
           </div>
           <div className="flex flex-wrap gap-3">
             <Button

@@ -13,6 +13,7 @@ import {
   generateFleet,
   placementError,
   resolveAttack,
+  SCORING,
   sunkShips,
 } from "@/server/game/rules";
 import {
@@ -322,14 +323,29 @@ export const gamesRouter = createTRPCRouter({
             code: "CONFLICT",
             message: "Completed games cannot be forfeited.",
           });
-        const alreadyForfeited = game.status === "forfeited";
-        if (!alreadyForfeited) {
+        let pointsEarned = game.score;
+        if (game.status === "active") {
+          const [profile] = await tx
+            .select({ totalScore: users.totalScore })
+            .from(users)
+            .where(eq(users.id, game.userId))
+            .for("no key update");
+          const totalScore = Math.max(
+            0,
+            profile.totalScore - SCORING.forfeitPenalty,
+          );
+          pointsEarned = totalScore - profile.totalScore;
+
+          await tx
+            .update(users)
+            .set({ totalScore })
+            .where(eq(users.id, game.userId));
           await tx
             .update(games)
             .set({
               status: "forfeited",
               winner: "computer",
-              score: 0,
+              score: pointsEarned,
               finishedAt: new Date(),
             })
             .where(eq(games.id, game.id));
@@ -338,7 +354,7 @@ export const gamesRouter = createTRPCRouter({
           success: true as const,
           status: "forfeited" as const,
           winner: "computer" as const,
-          pointsEarned: alreadyForfeited ? game.score : 0,
+          pointsEarned,
         };
       }),
     ),

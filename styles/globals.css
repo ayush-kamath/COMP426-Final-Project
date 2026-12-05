@@ -30,6 +30,14 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-ship-selection: var(--ship-selection);
+  --animate-ship-selection: ship-selection 3s ease-in-out infinite;
+
+  @keyframes ship-selection {
+    50% {
+      color: var(--ship-selection-pulse-color);
+    }
+  }
 }
 
 :root {
@@ -53,6 +61,8 @@
   --border: #cdcec2;
   --input: #888a7e;
   --ring: #41443a;
+  --ship-selection: #dc202e;
+  --ship-selection-pulse-color: #8f1324;
   --paper-line: #eae9df;
 }
 
@@ -76,6 +86,8 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
+  --ship-selection: #ff6675;
+  --ship-selection-pulse-color: #ffb2ba;
   --paper-line: oklch(1 0 0 / 7%);
 }
 
